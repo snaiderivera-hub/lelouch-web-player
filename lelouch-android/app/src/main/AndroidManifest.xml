@@ -20,12 +20,15 @@
         android:name="android.hardware.microphone"
         android:required="false" />
 
-    <!-- Compatibilidad Híbrida: Teléfonos, Tablets y Android TV -->
+    <!-- Compatibilidad Híbrida: Teléfonos, Tablets y Android TV (también TV Box solo Ethernet) -->
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
     <uses-feature
         android:name="android.software.leanback"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.wifi"
         android:required="false" />
 
     <!-- Queries para Reconocimiento de Voz nativo en Android TV (API 30+) -->
@@ -57,6 +60,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.Lelouch">

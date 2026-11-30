@@ -37,6 +37,11 @@ internal class LibVlcFallbackController(
     private var isActiveSession: Boolean = false
     private var hasReportedPlaying: Boolean = false
     private var currentIsLive: Boolean = true
+    private var lastOriginalUrl: String? = null
+    private var lastUserAgent: String = ""
+    private var lastMuted: Boolean = false
+    private var didRewriteToTs: Boolean = false
+    private var triedOriginalFallback: Boolean = false
 
     private val eventListener = MediaPlayer.EventListener { event ->
         if (!isActiveSession) return@EventListener
@@ -98,7 +103,13 @@ internal class LibVlcFallbackController(
             }
             MediaPlayer.Event.EncounteredError -> {
                 mainHandler.post {
-                    if (isActiveSession) {
+                    if (!isActiveSession) return@post
+                    val fallbackUrl = lastOriginalUrl
+                    if (didRewriteToTs && !triedOriginalFallback && !hasReportedPlaying && !fallbackUrl.isNullOrBlank()) {
+                        triedOriginalFallback = true
+                        didRewriteToTs = false
+                        startMediaInternal(fallbackUrl, lastUserAgent, lastMuted, allowTsRewrite = false)
+                    } else {
                         isActiveSession = false
                         onFatalError("No se pudo reproducir la señal con LibVLC.")
                     }
@@ -112,7 +123,8 @@ internal class LibVlcFallbackController(
         val options = arrayListOf(
             "--no-drop-late-frames",
             "--no-skip-frames",
-            "--network-caching=1500",
+            "--network-caching=2500",
+            "--live-caching=2500",
             "--http-reconnect"
         )
         val vlc = LibVLC(context.applicationContext, options)
@@ -157,7 +169,7 @@ internal class LibVlcFallbackController(
         val queued = pendingStart
         if (queued != null && isActiveSession) {
             pendingStart = null
-            startMediaInternal(queued.url, queued.userAgent, queued.muted)
+            startMediaInternal(queued.url, queued.userAgent, queued.muted, allowTsRewrite = queued.isLive)
         }
     }
 
@@ -185,6 +197,11 @@ internal class LibVlcFallbackController(
         isActiveSession = true
         hasReportedPlaying = false
         currentIsLive = isLive
+        lastOriginalUrl = url
+        lastUserAgent = userAgent
+        lastMuted = muted
+        didRewriteToTs = false
+        triedOriginalFallback = false
         ensurePlayer()
         if (attachedLayout == null) {
             // Wait for Compose AndroidView to mount VLCVideoLayout before starting media
@@ -193,17 +210,25 @@ internal class LibVlcFallbackController(
             return
         }
         pendingStart = null
-        startMediaInternal(url, userAgent, muted)
+        startMediaInternal(url, userAgent, muted, allowTsRewrite = isLive)
     }
 
-    private fun startMediaInternal(url: String, userAgent: String, muted: Boolean) {
+    private fun startMediaInternal(
+        url: String,
+        userAgent: String,
+        muted: Boolean,
+        allowTsRewrite: Boolean = currentIsLive
+    ) {
         val vlc = libVlc ?: return
         val mp = mediaPlayer ?: return
+        val resolvedUrl = if (allowTsRewrite) preferMpegTsForXtreamLive(url) else url
+        didRewriteToTs = allowTsRewrite && resolvedUrl != url
         runCatching {
             mp.stop()
-            val media = Media(vlc, Uri.parse(url)).apply {
+            val media = Media(vlc, Uri.parse(resolvedUrl)).apply {
                 setHWDecoderEnabled(true, false)
-                addOption(":network-caching=1500")
+                addOption(":network-caching=2500")
+                addOption(":live-caching=2500")
                 addOption(":http-user-agent=$userAgent")
                 addOption(":http-reconnect")
             }
@@ -258,5 +283,24 @@ internal class LibVlcFallbackController(
         mediaPlayer = null
         libVlc?.let { runCatching { it.release() } }
         libVlc = null
+    }
+
+    companion object {
+        private val XTREAM_LIVE_M3U8_REGEX =
+            Regex("""^(https?://[^/]+/live/[^/]+/[^/]+/\d+)\.m3u8(\?.*)?$""", RegexOption.IGNORE_CASE)
+
+        /**
+         * Rewrites Xtream Codes live HLS URLs (`/live/<user>/<pass>/<id>.m3u8`) to direct
+         * MPEG-TS (`.ts`) so VLC uses its continuous `ts` demuxer instead of `modules/demux/adaptive`
+         * (`SegmentList.cpp:133` aborts with SIGABRT on truncated/zero-duration HLS updates).
+         * Non-Xtream and VOD URLs are returned unchanged.
+         */
+        fun preferMpegTsForXtreamLive(url: String): String {
+            val trimmed = url.trim()
+            val match = XTREAM_LIVE_M3U8_REGEX.matchEntire(trimmed) ?: return url
+            val basePath = match.groupValues[1]
+            val query = match.groupValues[2]
+            return "$basePath.ts$query"
+        }
     }
 }

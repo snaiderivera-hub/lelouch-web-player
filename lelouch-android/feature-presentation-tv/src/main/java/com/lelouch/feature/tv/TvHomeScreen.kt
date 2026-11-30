@@ -89,6 +89,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.lelouch.core.player.LelouchVideoPlayer
 import com.lelouch.core.player.PlaybackState
 import com.lelouch.core.player.PlayerDiagnosticInfo
+import com.lelouch.core.player.openStreamInExternalPlayer
 import com.lelouch.core.player.rememberLelouchPlayer
 import com.lelouch.feature.tv.components.*
 import com.lelouch.feature.tv.focus.*
@@ -444,6 +445,7 @@ fun TvHomeScreen(
     val hudFavoriteRequester = remember { FocusRequester() }
     val hudReconnectRequester = remember { FocusRequester() }
     val hudTracksRequester = remember { FocusRequester() }
+    val hudVlcRequester = remember { FocusRequester() }
     val hudExitRequester = remember { FocusRequester() }
     var seekFeedbackText by remember { mutableStateOf<String?>(null) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -3710,7 +3712,7 @@ fun TvHomeScreen(
                                     .focusRequester(hudTracksRequester)
                                     .focusProperties {
                                         left = hudReconnectRequester
-                                        right = hudExitRequester
+                                        right = hudVlcRequester
                                     }
                             ) {
                                 Row(
@@ -3735,6 +3737,58 @@ fun TvHomeScreen(
 
                             Surface(
                                 onClick = {
+                                    val streamUrl = playerEngine.currentUrl.value?.takeIf { it.isNotBlank() }
+                                        ?: focusedChannel?.streamUrl
+                                    if (!streamUrl.isNullOrBlank()) {
+                                        isHudVisible = false
+                                        playerEngine.pause()
+                                        openStreamInExternalPlayer(
+                                            context = context,
+                                            streamUrl = streamUrl,
+                                            title = focusedChannel?.name,
+                                            isLive = true
+                                        )
+                                        seekFeedbackText = "🎬 Abriendo en VLC..."
+                                    }
+                                },
+                                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = LelouchSurfaceVariant,
+                                    focusedContainerColor = Color(0xFFFF6B00)
+                                ),
+                                border = ClickableSurfaceDefaults.border(
+                                    focusedBorder = Border(BorderStroke(2.dp, Color.White))
+                                ),
+                                modifier = Modifier
+                                    .focusRequester(hudVlcRequester)
+                                    .focusProperties {
+                                        left = hudTracksRequester
+                                        right = hudExitRequester
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.OpenInNew,
+                                        contentDescription = "Abrir en VLC",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Abrir en VLC",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = {
                                     isFullscreen = false
                                     isHudVisible = false
                                 },
@@ -3749,7 +3803,7 @@ fun TvHomeScreen(
                                 ),
                                 modifier = Modifier
                                     .focusRequester(hudExitRequester)
-                                    .focusProperties { left = hudTracksRequester }
+                                    .focusProperties { left = hudVlcRequester }
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -4158,6 +4212,53 @@ fun TvHomeScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "Audio y Subtítulos",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            // 🎬 Abrir en VLC (VOD)
+                            Surface(
+                                onClick = {
+                                    val streamUrl = playerEngine.currentUrl.value?.takeIf { it.isNotBlank() }
+                                        ?: currentPlayingMedia?.streamUrl
+                                    if (!streamUrl.isNullOrBlank()) {
+                                        isHudVisible = false
+                                        playerEngine.pause()
+                                        openStreamInExternalPlayer(
+                                            context = context,
+                                            streamUrl = streamUrl,
+                                            title = currentPlayingMedia?.title,
+                                            isLive = false
+                                        )
+                                        seekFeedbackText = "🎬 Abriendo en VLC..."
+                                    }
+                                },
+                                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = LelouchSurfaceVariant,
+                                    focusedContainerColor = Color(0xFFFF6B00)
+                                ),
+                                border = ClickableSurfaceDefaults.border(
+                                    focusedBorder = Border(BorderStroke(2.dp, Color.White))
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.OpenInNew,
+                                        contentDescription = "Abrir en VLC",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Abrir en VLC",
                                         color = Color.White,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold

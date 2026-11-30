@@ -205,7 +205,9 @@ class AuthRepositoryImpl(
             val isoExp = source.expireDate?.trim()?.let { raw ->
                 val secs = raw.toLongOrNull()
                 if (secs != null && secs > 1000000L) {
-                    java.time.Instant.ofEpochSecond(secs).toString()
+                    java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+                        timeZone = java.util.TimeZone.getTimeZone("UTC")
+                    }.format(java.util.Date(secs * 1000L))
                 } else if (raw.contains("T")) {
                     raw
                 } else {

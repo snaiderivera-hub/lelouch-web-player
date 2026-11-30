@@ -213,7 +213,7 @@ fun LelouchVideoPlayer(
         val externalLauncher = currentUrl?.takeIf { it.isNotBlank() }?.let { url ->
             {
                 playerEngine.pause()
-                openStreamInExternalPlayer(context, url)
+                openStreamInExternalPlayer(context, url, isLive = isLive)
             }
         }
         when (val state = playbackState) {
@@ -276,9 +276,18 @@ fun LelouchVideoPlayer(
     }
 }
 
-private fun openStreamInExternalPlayer(context: Context, streamUrl: String) {
+fun openStreamInExternalPlayer(
+    context: Context,
+    streamUrl: String,
+    title: String? = null,
+    isLive: Boolean = true
+) {
+    val targetUrl = if (isLive) LibVlcFallbackController.preferMpegTsForXtreamLive(streamUrl) else streamUrl
     val baseIntent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(Uri.parse(streamUrl), "video/*")
+        setDataAndType(Uri.parse(targetUrl), "video/*")
+        if (!title.isNullOrBlank()) {
+            putExtra("title", title)
+        }
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     try {
