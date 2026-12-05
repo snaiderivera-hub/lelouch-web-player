@@ -452,6 +452,19 @@ fun TvHomeScreen(
     var seekDebounceJob by remember { mutableStateOf<Job?>(null) }
     var isDpadScrubbing by remember { mutableStateOf(false) }
     var isVoiceSearchRequested by remember { mutableStateOf(false) }
+    var liveHudEpg by remember { mutableStateOf<com.lelouch.core.network.LiveEpgNowNext?>(null) }
+
+    LaunchedEffect(isFullscreen, isPlayingLive, focusedChannel?.streamId, activeSource?.id) {
+        if (isFullscreen && isPlayingLive && focusedChannel != null) {
+            liveHudEpg = null
+            liveHudEpg = com.lelouch.core.network.XtreamEpgHelper.fetchNowNext(
+                source = activeSource,
+                streamId = focusedChannel!!.streamId
+            )
+        } else {
+            liveHudEpg = null
+        }
+    }
 
     LaunchedEffect(isHardwareVoiceSearch) {
         if (isHardwareVoiceSearch) {
@@ -3536,14 +3549,22 @@ fun TvHomeScreen(
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.Black
                                 )
+                                val hudEpg = liveHudEpg
                                 Text(
-                                    text = currentHudCh.currentProgram,
+                                    text = hudEpg?.let { epg ->
+                                        val timeSuffix = if (epg.currentTimeRange.isNotEmpty()) "  •  ${epg.currentTimeRange}" else ""
+                                        val remSuffix = if (epg.remainingMinutes > 0) " (${epg.remainingMinutes} min)" else ""
+                                        "${epg.currentTitle}$timeSuffix$remSuffix"
+                                    } ?: currentHudCh.currentProgram,
                                     color = LelouchTextSecondary,
-                                    fontSize = 14.sp
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
                             Column(horizontalAlignment = Alignment.End) {
+                                val hudEpg = liveHudEpg
                                 Text(
                                     text = videoInfo.resolutionLabel,
                                     color = LelouchCyanAccent,
@@ -3552,9 +3573,36 @@ fun TvHomeScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Siguiente: ${currentHudCh.nextProgram}",
+                                    text = hudEpg?.nextTitle?.let { nextTitle ->
+                                        val timePrefix = hudEpg.nextStartTime?.let { " ($it)" } ?: ""
+                                        "Sigue$timePrefix: $nextTitle"
+                                    } ?: "Siguiente: ${currentHudCh.nextProgram}",
                                     color = LelouchTextMuted,
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        liveHudEpg?.takeIf { it.progress > 0f }?.let { epg ->
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Color.White.copy(alpha = 0.16f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(epg.progress.coerceIn(0.02f, 1f))
+                                        .fillMaxHeight()
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(LelouchCyanAccent, BixOrangeAccent)
+                                            )
+                                        )
                                 )
                             }
                         }

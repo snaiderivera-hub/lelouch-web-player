@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.159",
-  "versionCode": 1000159,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.159/app-release.apk",
-  "changelog": "- v1.0.159 TV Box & Móvil: launchMode=singleTask (elimina apilamiento de instancias y reduce uso de RAM/LOW_MEMORY), compatibilidad Android 7.x (API 24+) sin java.time.Instant, soporte TV Box solo Ethernet y corrección LibVLC MPEG-TS + botón «Abrir en VLC».",
-  "version": "1.0.159"
+  "versionName": "1.0.160",
+  "versionCode": 1000160,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.160/app-release.apk",
+  "changelog": "- v1.0.160 TV Box & Móvil: EPG moderno «Ahora y Sigue» en tiempo real dentro del HUD en vivo (barra de progreso, horario y siguiente programa bajo demanda vía Xtream get_short_epg, sin alterar el motor en vivo).",
+  "version": "1.0.160"
 }
