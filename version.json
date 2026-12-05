@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.160",
-  "versionCode": 1000160,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.160/app-release.apk",
-  "changelog": "- v1.0.160 TV Box & Móvil: EPG moderno «Ahora y Sigue» en tiempo real dentro del HUD en vivo (barra de progreso, horario y siguiente programa bajo demanda vía Xtream get_short_epg, sin alterar el motor en vivo).",
-  "version": "1.0.160"
+  "versionName": "1.0.161",
+  "versionCode": 1000161,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.161/app-release.apk",
+  "changelog": "- v1.0.161 TV Box & Móvil: EPG «Ahora y Sigue» también visible al cambiar de canal en Teléfono (OSD móvil) + TV Box HUD en vivo.",
+  "version": "1.0.161"
 }

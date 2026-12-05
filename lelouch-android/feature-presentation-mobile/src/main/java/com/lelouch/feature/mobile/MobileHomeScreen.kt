@@ -728,6 +728,21 @@ fun MobileHomeScreen(
         }
     }
 
+    LaunchedEffect(activeChannelName, activeContentMeta?.type, activeSource?.id) {
+        if (activeContentMeta?.type == ContentType.LIVE && activeChannelName.isNotBlank()) {
+            val ch = cleanLiveChannels.firstOrNull { it.name == activeChannelName } ?: return@LaunchedEffect
+            val epg = com.lelouch.core.network.XtreamEpgHelper.fetchNowNext(
+                source = activeSource,
+                streamId = ch.streamId
+            )
+            if (epg != null && activeChannelName == ch.name) {
+                val timePart = if (epg.currentTimeRange.isNotEmpty()) " (${epg.currentTimeRange})" else ""
+                val nextPart = epg.nextTitle?.let { " • Sigue: $it" } ?: ""
+                channelOsdSubtext = "${epg.currentTitle}$timePart$nextPart"
+            }
+        }
+    }
+
     var newServerUrl by remember { mutableStateOf("") }
     var newUsername by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
