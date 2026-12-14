@@ -210,6 +210,7 @@ fun TvHomeScreen(
     onNavigateToSettings: () -> Unit = {},
     // FASE 33: último estado de la sincronización, para el panel de diagnóstico.
     syncStateText: String = "",
+    downloadConsole: com.lelouch.core.model.CatalogDownloadProgress = com.lelouch.core.model.CatalogDownloadProgress(),
     // Test medido de cuenta/lista/red. Si es null la sección de test no se muestra.
     onRunDiagnostics: (suspend (SourceConfig, suspend (String) -> Unit) -> IptvDiagnostics.Report)? = null,
     onFetchSeriesDetails: (suspend (seriesId: Int) -> Pair<List<Int>, List<Episode>>)? = null,
@@ -4520,6 +4521,103 @@ fun TvHomeScreen(
                     isVoiceSearchRequested = false
                 }
             )
+        }
+
+        var showTvDownloadConsole by remember { mutableStateOf(false) }
+        LaunchedEffect(
+            downloadConsole.isActive,
+            downloadConsole.isCompleted,
+            downloadConsole.isError,
+            downloadConsole.currentStep,
+            downloadConsole.percent
+        ) {
+            if (downloadConsole.isActive) {
+                showTvDownloadConsole = true
+            } else if ((downloadConsole.isCompleted || downloadConsole.isError) && downloadConsole.logs.isNotEmpty()) {
+                showTvDownloadConsole = true
+                kotlinx.coroutines.delay(if (downloadConsole.isError) 7000L else 4500L)
+                showTvDownloadConsole = false
+            } else {
+                showTvDownloadConsole = false
+            }
+        }
+
+        if (!isFullscreen && showTvDownloadConsole && (downloadConsole.isActive || downloadConsole.logs.isNotEmpty())) {
+            val accentColor = when {
+                downloadConsole.isError -> Color(0xFFEF4444)
+                downloadConsole.isCompleted -> Color(0xFF22C55E)
+                else -> Color(0xFFFF5722)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 24.dp, start = 32.dp, end = 32.dp),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(min = 420.dp, max = 580.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xF20B0E14))
+                        .border(1.5.dp, accentColor.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = downloadConsole.currentStep.ifBlank { "Descargando lista de catálogo..." },
+                            color = if (downloadConsole.isError) Color(0xFFFCA5A5) else Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 10.dp)
+                        )
+                        Text(
+                            text = "${downloadConsole.percent}%",
+                            color = accentColor,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 14.sp
+                        )
+                    }
+
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { (downloadConsole.percent / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = accentColor,
+                        trackColor = Color(0xFF232833)
+                    )
+
+                    val visibleLogs = downloadConsole.logs.takeLast(4)
+                    if (visibleLogs.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            visibleLogs.forEachIndexed { idx, logLine ->
+                                val isLast = idx == visibleLogs.lastIndex
+                                val lineColor = when {
+                                    logLine.startsWith("[Error]") -> Color(0xFFF87171)
+                                    logLine.contains("✓") -> Color(0xFF4ADE80)
+                                    isLast -> Color(0xFFE5E7EB)
+                                    else -> Color(0xFF9CA3AF)
+                                }
+                                Text(
+                                    text = logLine,
+                                    color = lineColor,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // CAPA 7: Modal de Guía Electrónica (EPG) Timeline

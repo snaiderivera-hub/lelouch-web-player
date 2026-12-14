@@ -23,30 +23,60 @@ object XtreamStreamingParser {
         batchSize: Int = 500,
         onBatchParsed: suspend (List<ChannelEntity>) -> Unit
     ) = withContext(Dispatchers.IO) {
-        val reader = JsonReader(InputStreamReader(inputStream, "UTF-8"))
+        val reader = JsonReader(InputStreamReader(inputStream, "UTF-8")).apply {
+            isLenient = true
+        }
         val batch = mutableListOf<ChannelEntity>()
 
         try {
-            if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                reader.beginArray()
-                while (reader.hasNext()) {
-                    val entity = parseSingleChannel(reader, sourceId)
-                    if (entity != null) {
-                        batch.add(entity)
-                        if (batch.size >= batchSize) {
-                            onBatchParsed(batch.toList())
-                            batch.clear()
+            when (reader.peek()) {
+                JsonToken.BEGIN_ARRAY -> {
+                    reader.beginArray()
+                    while (reader.hasNext()) {
+                        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                            val entity = parseSingleChannel(reader, sourceId)
+                            if (entity != null) {
+                                batch.add(entity)
+                                if (batch.size >= batchSize) {
+                                    onBatchParsed(batch.toList())
+                                    batch.clear()
+                                }
+                            }
+                        } else {
+                            reader.skipValue()
                         }
                     }
+                    reader.endArray()
                 }
-                reader.endArray()
+                JsonToken.BEGIN_OBJECT -> {
+                    reader.beginObject()
+                    while (reader.hasNext()) {
+                        reader.nextName()
+                        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                            val entity = parseSingleChannel(reader, sourceId)
+                            if (entity != null) {
+                                batch.add(entity)
+                                if (batch.size >= batchSize) {
+                                    onBatchParsed(batch.toList())
+                                    batch.clear()
+                                }
+                            }
+                        } else {
+                            reader.skipValue()
+                        }
+                    }
+                    reader.endObject()
+                }
+                else -> {
+                    android.util.Log.w("XtreamStreamingParser", "parseLiveStreams: token raíz inesperado=${reader.peek()}")
+                }
             }
             if (batch.isNotEmpty()) {
                 onBatchParsed(batch.toList())
                 batch.clear()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("XtreamStreamingParser", "parseLiveStreams error: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
             reader.close()
             inputStream.close()
@@ -59,30 +89,60 @@ object XtreamStreamingParser {
         batchSize: Int = 500,
         onBatchParsed: suspend (List<MovieEntity>) -> Unit
     ) = withContext(Dispatchers.IO) {
-        val reader = JsonReader(InputStreamReader(inputStream, "UTF-8"))
+        val reader = JsonReader(InputStreamReader(inputStream, "UTF-8")).apply {
+            isLenient = true
+        }
         val batch = mutableListOf<MovieEntity>()
 
         try {
-            if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                reader.beginArray()
-                while (reader.hasNext()) {
-                    val entity = parseSingleMovie(reader, sourceId)
-                    if (entity != null) {
-                        batch.add(entity)
-                        if (batch.size >= batchSize) {
-                            onBatchParsed(batch.toList())
-                            batch.clear()
+            when (reader.peek()) {
+                JsonToken.BEGIN_ARRAY -> {
+                    reader.beginArray()
+                    while (reader.hasNext()) {
+                        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                            val entity = parseSingleMovie(reader, sourceId)
+                            if (entity != null) {
+                                batch.add(entity)
+                                if (batch.size >= batchSize) {
+                                    onBatchParsed(batch.toList())
+                                    batch.clear()
+                                }
+                            }
+                        } else {
+                            reader.skipValue()
                         }
                     }
+                    reader.endArray()
                 }
-                reader.endArray()
+                JsonToken.BEGIN_OBJECT -> {
+                    reader.beginObject()
+                    while (reader.hasNext()) {
+                        reader.nextName()
+                        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                            val entity = parseSingleMovie(reader, sourceId)
+                            if (entity != null) {
+                                batch.add(entity)
+                                if (batch.size >= batchSize) {
+                                    onBatchParsed(batch.toList())
+                                    batch.clear()
+                                }
+                            }
+                        } else {
+                            reader.skipValue()
+                        }
+                    }
+                    reader.endObject()
+                }
+                else -> {
+                    android.util.Log.w("XtreamStreamingParser", "parseVodStreams: token raíz inesperado=${reader.peek()}")
+                }
             }
             if (batch.isNotEmpty()) {
                 onBatchParsed(batch.toList())
                 batch.clear()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("XtreamStreamingParser", "parseVodStreams error: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
             reader.close()
             inputStream.close()
@@ -95,30 +155,60 @@ object XtreamStreamingParser {
         batchSize: Int = 500,
         onBatchParsed: suspend (List<SeriesEntity>) -> Unit
     ) = withContext(Dispatchers.IO) {
-        val reader = JsonReader(InputStreamReader(inputStream, "UTF-8"))
+        val reader = JsonReader(InputStreamReader(inputStream, "UTF-8")).apply {
+            isLenient = true
+        }
         val batch = mutableListOf<SeriesEntity>()
 
         try {
-            if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                reader.beginArray()
-                while (reader.hasNext()) {
-                    val entity = parseSingleSeries(reader, sourceId)
-                    if (entity != null) {
-                        batch.add(entity)
-                        if (batch.size >= batchSize) {
-                            onBatchParsed(batch.toList())
-                            batch.clear()
+            when (reader.peek()) {
+                JsonToken.BEGIN_ARRAY -> {
+                    reader.beginArray()
+                    while (reader.hasNext()) {
+                        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                            val entity = parseSingleSeries(reader, sourceId)
+                            if (entity != null) {
+                                batch.add(entity)
+                                if (batch.size >= batchSize) {
+                                    onBatchParsed(batch.toList())
+                                    batch.clear()
+                                }
+                            }
+                        } else {
+                            reader.skipValue()
                         }
                     }
+                    reader.endArray()
                 }
-                reader.endArray()
+                JsonToken.BEGIN_OBJECT -> {
+                    reader.beginObject()
+                    while (reader.hasNext()) {
+                        reader.nextName()
+                        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                            val entity = parseSingleSeries(reader, sourceId)
+                            if (entity != null) {
+                                batch.add(entity)
+                                if (batch.size >= batchSize) {
+                                    onBatchParsed(batch.toList())
+                                    batch.clear()
+                                }
+                            }
+                        } else {
+                            reader.skipValue()
+                        }
+                    }
+                    reader.endObject()
+                }
+                else -> {
+                    android.util.Log.w("XtreamStreamingParser", "parseSeriesStreams: token raíz inesperado=${reader.peek()}")
+                }
             }
             if (batch.isNotEmpty()) {
                 onBatchParsed(batch.toList())
                 batch.clear()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("XtreamStreamingParser", "parseSeriesStreams error: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
             reader.close()
             inputStream.close()
@@ -137,7 +227,11 @@ object XtreamStreamingParser {
         reader.beginObject()
         while (reader.hasNext()) {
             when (reader.nextName()) {
-                "stream_id" -> streamId = if (reader.peek() == JsonToken.NUMBER) reader.nextInt() else { reader.skipValue(); 0 }
+                "stream_id" -> streamId = when (reader.peek()) {
+                    JsonToken.NUMBER -> reader.nextInt()
+                    JsonToken.STRING -> reader.nextString().trim().toIntOrNull() ?: 0
+                    else -> { reader.skipValue(); 0 }
+                }
                 "name" -> name = if (reader.peek() == JsonToken.STRING) reader.nextString() else { reader.skipValue(); "" }
                 "num" -> num = if (reader.peek() == JsonToken.NUMBER) reader.nextInt() else if (reader.peek() == JsonToken.STRING) reader.nextString().toIntOrNull() ?: 0 else { reader.skipValue(); 0 }
                 "stream_type" -> streamType = if (reader.peek() == JsonToken.STRING) reader.nextString() else { reader.skipValue(); "" }
@@ -186,7 +280,11 @@ object XtreamStreamingParser {
         reader.beginObject()
         while (reader.hasNext()) {
             when (reader.nextName()) {
-                "stream_id" -> streamId = if (reader.peek() == JsonToken.NUMBER) reader.nextInt() else { reader.skipValue(); 0 }
+                "stream_id" -> streamId = when (reader.peek()) {
+                    JsonToken.NUMBER -> reader.nextInt()
+                    JsonToken.STRING -> reader.nextString().trim().toIntOrNull() ?: 0
+                    else -> { reader.skipValue(); 0 }
+                }
                 "name" -> name = if (reader.peek() == JsonToken.STRING) reader.nextString() else { reader.skipValue(); "" }
                 "num" -> num = if (reader.peek() == JsonToken.NUMBER) reader.nextInt() else if (reader.peek() == JsonToken.STRING) reader.nextString().toIntOrNull() ?: 0 else { reader.skipValue(); 0 }
                 "stream_icon" -> streamIcon = if (reader.peek() == JsonToken.STRING) reader.nextString() else { reader.skipValue(); "" }
@@ -229,7 +327,11 @@ object XtreamStreamingParser {
         reader.beginObject()
         while (reader.hasNext()) {
             when (reader.nextName()) {
-                "series_id" -> seriesId = if (reader.peek() == JsonToken.NUMBER) reader.nextInt() else { reader.skipValue(); 0 }
+                "series_id" -> seriesId = when (reader.peek()) {
+                    JsonToken.NUMBER -> reader.nextInt()
+                    JsonToken.STRING -> reader.nextString().trim().toIntOrNull() ?: 0
+                    else -> { reader.skipValue(); 0 }
+                }
                 "name" -> name = if (reader.peek() == JsonToken.STRING) reader.nextString() else { reader.skipValue(); "" }
                 "num" -> num = if (reader.peek() == JsonToken.NUMBER) reader.nextInt() else if (reader.peek() == JsonToken.STRING) reader.nextString().toIntOrNull() ?: 0 else { reader.skipValue(); 0 }
                 "cover" -> cover = if (reader.peek() == JsonToken.STRING) reader.nextString() else { reader.skipValue(); "" }

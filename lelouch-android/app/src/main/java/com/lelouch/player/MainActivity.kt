@@ -197,13 +197,14 @@ class MainActivity : ComponentActivity() {
             fun onActivateSource(sourceId: String) {
                 errorMessage = null
                 lifecycleScope.launch {
+                    if (activeSource?.id != sourceId) {
+                        forceSyncSourceId = sourceId
+                    }
                     val activated = app.authRepository.activateSource(sourceId)
                     if (activated == null) {
+                        forceSyncSourceId = null
                         errorMessage = "No se pudo activar la lista seleccionada."
                     }
-                    // No se refresca la nube aquí: eso ponía la pantalla en Loading y mantenía
-                    // el estado anterior el tiempo suficiente para sincronizar la lista vieja.
-                    // El cambio de fuente dispara LaunchedEffect, que sincroniza la nueva.
                 }
             }
 
@@ -516,6 +517,7 @@ class MainActivity : ComponentActivity() {
                                 onRefreshAccountsStatus = ::onRefreshAccountsStatus,
                                 onLogout = ::onLogout,
                                 syncStateText = syncStatusText,
+                                downloadConsole = downloadConsole,
                                 playbackHistory = app.playbackHistoryRepository,
                                 onRunDiagnostics = { source, onProgress ->
                                     runFastDiagnostics(source, onProgress)

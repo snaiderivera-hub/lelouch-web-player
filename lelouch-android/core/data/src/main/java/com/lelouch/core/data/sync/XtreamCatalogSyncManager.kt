@@ -512,6 +512,9 @@ class XtreamCatalogSyncManager private constructor(
 
             // Semáforo global: solo 1 descarga+swap pesada a la vez. Prioridad para fuente activa.
             if (emitUiState) {
+                if (!_downloadConsole.value.isActive) {
+                    beginDownloadConsole("Conectando con el servidor IPTV...", 10)
+                }
                 downloadGate.acquire()
                 gateAcquired = true
             } else {
@@ -586,6 +589,10 @@ class XtreamCatalogSyncManager private constructor(
         activeSourceId: String?,
         sources: List<SourceConfig>
     ) = withContext(Dispatchers.IO) {
+        // Desactivado para no saturar downloadGate (Semaphore(1)) con otras listas
+        // mientras el usuario cambia de lista o recarga su catálogo activo.
+        return@withContext
+        @Suppress("UNREACHABLE_CODE")
         if (!preCacheMutex.tryLock()) return@withContext
         try {
             awaitIdleForPreCache()
@@ -1205,6 +1212,8 @@ class XtreamCatalogSyncManager private constructor(
             val liveUrl = "${if (serverUrl.endsWith("/")) serverUrl else "$serverUrl/"}player_api.php?username=$user&password=$pass&action=get_live_streams"
             var liveCount = 0
             var liveHash = ""
+            var liveContentType = ""
+            var liveContentLength = -1L
             retryIo(enabled = emitUiState) {
                 val liveDigest = MessageDigest.getInstance("SHA-256")
                 liveCount = 0
@@ -1214,6 +1223,8 @@ class XtreamCatalogSyncManager private constructor(
                         throw TransientHttpException(response.code, "HTTP ${response.code}")
                     }
                     if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                    liveContentType = response.header("Content-Type").orEmpty()
+                    liveContentLength = response.body?.contentLength() ?: -1L
                     response.body?.byteStream()?.let { rawStream ->
                         val digestStream = DigestInputStream(rawStream, liveDigest)
                         XtreamStreamingParser.parseLiveStreams(
@@ -1228,6 +1239,10 @@ class XtreamCatalogSyncManager private constructor(
                                 database.catalogStagingDao().insertChannelsStaging(stagingBatch)
                                 liveCount += batch.size
                                 emitUi(emitUiState, sourceId, SyncState.SyncingLive(liveCount))
+                                if (emitUiState) {
+                                    val livePct = (45 + (liveCount / 300)).coerceIn(46, 78)
+                                    appendDownloadConsoleStep(livePct, "Descargando canales en vivo ($liveCount)...")
+                                }
                             }
                         )
                     }
@@ -1237,12 +1252,14 @@ class XtreamCatalogSyncManager private constructor(
 
             // ── PASO CLAVE MREA (Arranque Instantáneo TV Box y Móvil): COMMIT INMEDIATO DE CANALES Y CATEGORÍAS ──
             val stagingChannels = database.catalogStagingDao().getStagingChannelCount(syncId)
-            val stagingCategoriesCount = database.catalogStagingDao().getStagingCategoryCount(syncId)
 
-            if (stagingChannels == 0 && stagingCategoriesCount == 0) {
+            if (stagingChannels == 0) {
                 cleanupStaging(syncId)
-                val errorMsg = "El servidor Xtream devolvió 0 canales en vivo. Se preserva el catálogo activo."
-                android.util.Log.w("XtreamCatalogSync", errorMsg)
+                val errorMsg = "El servidor devolvió 0 canales en vivo. Se conserva el catálogo guardado."
+                android.util.Log.w(
+                    "XtreamCatalogSync",
+                    "$errorMsg [source=$sourceId, contentType=$liveContentType, contentLength=$liveContentLength]"
+                )
                 emitUi(emitUiState, sourceId, SyncState.Error(errorMsg))
                 if (emitUiState) failDownloadConsole(errorMsg)
                 return Result.failure(IllegalStateException(errorMsg))

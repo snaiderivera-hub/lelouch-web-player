@@ -2563,25 +2563,62 @@ private fun MobileMoviesTab(
         }
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(100.dp),
-        contentPadding = PaddingValues(bottom = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize().background(BixDarkBackground)
-    ) {
-        if (heroItems.isNotEmpty() && searchQuery.isBlank()) {
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(340.dp)
-                ) {
-                    androidx.compose.foundation.pager.HorizontalPager(
-                        state = heroPagerState,
-                        modifier = Modifier.fillMaxSize()
-                    ) { page ->
-                        val movie = heroItems[page]
+    Column(modifier = Modifier.fillMaxSize().background(BixDarkBackground)) {
+        // Buscador pill estable fuera de LazyVerticalGrid para no perder el foco/teclado al escribir la primera letra
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF14161F))
+                .border(1.dp, if (searchQuery.isNotEmpty()) BixOrangeAccent else Color(0xFF252938), RoundedCornerShape(22.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Search, contentDescription = null, tint = BixOrangeAccent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+                    cursorBrush = SolidColor(BixOrangeAccent),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { inner ->
+                        if (searchQuery.isEmpty()) Text("Buscar película en el catálogo...", color = BixTextMuted, fontSize = 13.sp)
+                        inner()
+                    }
+                )
+                if (searchQuery.isNotEmpty()) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Limpiar",
+                        tint = BixTextMuted,
+                        modifier = Modifier.size(18.dp).clickable { onSearchChange("") }
+                    )
+                }
+            }
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(100.dp),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) {
+            if (heroItems.isNotEmpty() && searchQuery.isBlank()) {
+                item(key = "mobile_movies_hero", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(340.dp)
+                    ) {
+                        androidx.compose.foundation.pager.HorizontalPager(
+                            state = heroPagerState,
+                            modifier = Modifier.fillMaxSize()
+                        ) { page ->
+                            val movie = heroItems[page]
                         LaunchedEffect(movie.streamId, onEnrichHeroTmdb) {
                             if (onEnrichHeroTmdb != null && !heroTmdbMap.containsKey(movie.streamId)) {
                                 heroTmdbMap[movie.streamId] = onEnrichHeroTmdb(movie.name, false, movie.year)
@@ -2698,52 +2735,15 @@ private fun MobileMoviesTab(
             }
         }
 
-        // Buscador pill inline (scrollea junto con la página)
-        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF14161F))
-                    .border(1.dp, if (searchQuery.isNotEmpty()) BixOrangeAccent else Color(0xFF252938), RoundedCornerShape(22.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = BixOrangeAccent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = onSearchChange,
-                        singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                        cursorBrush = SolidColor(BixOrangeAccent),
-                        modifier = Modifier.weight(1f),
-                        decorationBox = { inner ->
-                            if (searchQuery.isEmpty()) Text("Buscar película en el catálogo...", color = BixTextMuted, fontSize = 13.sp)
-                            inner()
-                        }
-                    )
-                    if (searchQuery.isNotEmpty()) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Limpiar",
-                            tint = BixTextMuted,
-                            modifier = Modifier.size(18.dp).clickable { onSearchChange("") }
-                        )
-                    }
+            if (movies.isEmpty()) {
+                item(key = "mobile_movies_empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    EmptyState("Sin películas encontradas", "Ajusta tu búsqueda")
                 }
-            }
-        }
-
-        if (movies.isEmpty()) {
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                EmptyState("Sin películas encontradas", "Ajusta tu búsqueda")
-            }
-        } else {
-            itemsIndexed(movies, key = { idx, movie -> "mobile_movie_${movie.streamId}_${movie.id}_$idx" }) { _, movie ->
-                Box(modifier = Modifier.padding(horizontal = 4.dp)) {
-                    MovieGridCard(movie = movie, onClick = { onMovieClick(movie) })
+            } else {
+                itemsIndexed(movies, key = { idx, movie -> "mobile_movie_${movie.streamId}_${movie.id}_$idx" }) { _, movie ->
+                    Box(modifier = Modifier.padding(horizontal = 4.dp)) {
+                        MovieGridCard(movie = movie, onClick = { onMovieClick(movie) })
+                    }
                 }
             }
         }
@@ -2782,25 +2782,62 @@ private fun MobileSeriesTab(
         }
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(100.dp),
-        contentPadding = PaddingValues(bottom = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize().background(BixDarkBackground)
-    ) {
-        if (heroItems.isNotEmpty() && searchQuery.isBlank()) {
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(340.dp)
-                ) {
-                    androidx.compose.foundation.pager.HorizontalPager(
-                        state = heroPagerState,
-                        modifier = Modifier.fillMaxSize()
-                    ) { page ->
-                        val series = heroItems[page]
+    Column(modifier = Modifier.fillMaxSize().background(BixDarkBackground)) {
+        // Buscador pill estable fuera de LazyVerticalGrid para no perder el foco/teclado al escribir la primera letra
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF14161F))
+                .border(1.dp, if (searchQuery.isNotEmpty()) BixOrangeAccent else Color(0xFF252938), RoundedCornerShape(22.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Search, contentDescription = null, tint = BixOrangeAccent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+                    cursorBrush = SolidColor(BixOrangeAccent),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { inner ->
+                        if (searchQuery.isEmpty()) Text("Buscar serie en el catálogo...", color = BixTextMuted, fontSize = 13.sp)
+                        inner()
+                    }
+                )
+                if (searchQuery.isNotEmpty()) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Limpiar",
+                        tint = BixTextMuted,
+                        modifier = Modifier.size(18.dp).clickable { onSearchChange("") }
+                    )
+                }
+            }
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(100.dp),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) {
+            if (heroItems.isNotEmpty() && searchQuery.isBlank()) {
+                item(key = "mobile_series_hero", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(340.dp)
+                    ) {
+                        androidx.compose.foundation.pager.HorizontalPager(
+                            state = heroPagerState,
+                            modifier = Modifier.fillMaxSize()
+                        ) { page ->
+                            val series = heroItems[page]
                         LaunchedEffect(series.seriesId, onEnrichHeroTmdb) {
                             if (onEnrichHeroTmdb != null && !heroTmdbMap.containsKey(series.seriesId)) {
                                 heroTmdbMap[series.seriesId] = onEnrichHeroTmdb(series.name, true, null)
@@ -2916,52 +2953,15 @@ private fun MobileSeriesTab(
             }
         }
 
-        // Buscador pill inline (scrollea junto con la página)
-        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF14161F))
-                    .border(1.dp, if (searchQuery.isNotEmpty()) BixOrangeAccent else Color(0xFF252938), RoundedCornerShape(22.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = BixOrangeAccent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = onSearchChange,
-                        singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                        cursorBrush = SolidColor(BixOrangeAccent),
-                        modifier = Modifier.weight(1f),
-                        decorationBox = { inner ->
-                            if (searchQuery.isEmpty()) Text("Buscar serie en el catálogo...", color = BixTextMuted, fontSize = 13.sp)
-                            inner()
-                        }
-                    )
-                    if (searchQuery.isNotEmpty()) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Limpiar",
-                            tint = BixTextMuted,
-                            modifier = Modifier.size(18.dp).clickable { onSearchChange("") }
-                        )
-                    }
+            if (seriesList.isEmpty()) {
+                item(key = "mobile_series_empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    EmptyState("Sin series encontradas", "Ajusta tu búsqueda")
                 }
-            }
-        }
-
-        if (seriesList.isEmpty()) {
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                EmptyState("Sin series encontradas", "Ajusta tu búsqueda")
-            }
-        } else {
-            itemsIndexed(seriesList, key = { idx, s -> "mobile_series_${s.seriesId}_$idx" }) { _, s ->
-                Box(modifier = Modifier.padding(horizontal = 4.dp)) {
-                    SeriesGridCard(series = s, onClick = { onSeriesClick(s) })
+            } else {
+                itemsIndexed(seriesList, key = { idx, s -> "mobile_series_${s.seriesId}_$idx" }) { _, s ->
+                    Box(modifier = Modifier.padding(horizontal = 4.dp)) {
+                        SeriesGridCard(series = s, onClick = { onSeriesClick(s) })
+                    }
                 }
             }
         }
