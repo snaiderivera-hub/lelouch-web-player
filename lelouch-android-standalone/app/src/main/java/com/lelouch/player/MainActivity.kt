@@ -66,6 +66,67 @@ class MainActivity : ComponentActivity() {
         val isTv = isAndroidTvDevice()
 
         setContent {
+            // ── Puerta de Licencia Standalone (código de acceso + límite de dispositivos) ──
+            var licenseChecking by remember { mutableStateOf(true) }
+            var licenseAuthorized by remember { mutableStateOf(false) }
+            var licenseError by remember { mutableStateOf<String?>(null) }
+
+            LaunchedEffect(Unit) {
+                when (val check = com.lelouch.core.network.license.StandaloneLicenseVerifier.verifySavedOnStartup(this@MainActivity)) {
+                    is com.lelouch.core.network.license.LicenseCheckResult.Authorized -> {
+                        licenseAuthorized = true
+                        licenseError = null
+                    }
+                    is com.lelouch.core.network.license.LicenseCheckResult.Denied -> {
+                        licenseAuthorized = false
+                        licenseError = check.message.takeIf { it.isNotBlank() }
+                    }
+                }
+                licenseChecking = false
+            }
+
+            if (licenseChecking) {
+                LelouchTheme {
+                    androidx.compose.material3.Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = androidx.compose.ui.graphics.Color(0xFF0A0B10)
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) {
+                            androidx.compose.foundation.layout.Column(
+                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                            ) {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    color = androidx.compose.ui.graphics.Color(0xFFFF5722)
+                                )
+                                androidx.compose.material3.Text(
+                                    text = "Verificando acceso...",
+                                    color = androidx.compose.ui.graphics.Color.White,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                }
+                return@setContent
+            }
+
+            if (!licenseAuthorized) {
+                LelouchTheme {
+                    LicenseGateScreen(
+                        initialError = licenseError,
+                        onAuthorized = {
+                            licenseError = null
+                            licenseAuthorized = true
+                        }
+                    )
+                }
+                return@setContent
+            }
+
             val bootstrapViewModel = remember { SourceBootstrapViewModel(app.authRepository) }
             val bootstrapState by bootstrapViewModel.bootstrapState.collectAsStateWithLifecycle()
             val activeSource by app.authRepository.getActiveSource().collectAsStateWithLifecycle(initialValue = null)

@@ -34,9 +34,38 @@ object ClientSecretVault {
         )
     }
 
-    // Versión Standalone: sin credenciales ni URL de Supabase embebidas en el APK.
+    // Endpoint RPC exclusivo para validar licencias (`verify_app_license`).
+    // `supabaseBaseUrl()` y `supabaseKey()` se mantienen vacíos para que ninguna lista IPTV use la nube.
+    private val licUrl: String by lazy {
+        decode(
+            0x5A,
+            50, 230, 190, 114, 157, 28, 113, 185, 240, 213, 134, 95, 102, 44, 226, 219, 198, 136,
+            125, 52, 90, 18, 215, 145, 160, 115, 42, 17, 72, 237, 163, 126, 155, 80, 11, 209,
+            235, 232, 157, 89
+        )
+    }
+
+    private val licKey: String by lazy {
+        decode(
+            0xA7,
+            194, 166, 93, 39, 89, 52, 200, 138, 128, 110, 117, 62, 54, 225, 154, 58, 185, 70, 46,
+            236, 194, 173, 169, 6, 124, 20, 198, 241, 250, 128, 83, 3, 17, 60, 253, 214, 245, 118,
+            50, 201, 31, 196, 236, 90, 106, 116, 26, 225, 237, 171, 95, 125, 67, 58, 246, 149, 197,
+            173, 124, 46, 32, 194, 173, 177, 139, 69, 62, 198, 77, 250, 133, 105, 121, 35, 55, 225,
+            212, 130, 126, 25, 91, 13, 224, 175, 165, 89, 86, 33, 52, 242, 151, 99, 138, 78, 52,
+            243, 245, 246, 158, 88, 114, 48, 230, 250, 220, 189, 76, 30, 117, 50, 222, 173, 162,
+            109, 117, 75, 2, 239, 152, 89, 143, 110, 55, 246, 250, 132, 105, 126, 20, 16, 195, 142,
+            193, 189, 65, 34, 125, 202, 197, 156, 144, 82, 62, 221, 67, 204, 164, 86, 61, 14, 17,
+            246, 232, 153, 91, 44, 73, 37, 201, 130, 189, 176, 111, 95, 117, 233, 143, 85, 136, 85,
+            14, 248, 220, 242, 166, 30, 81, 39, 225, 236, 230, 147, 119, 99, 18, 58, 205, 180, 234,
+            78, 44, 31, 83, 172, 180, 117, 168, 1, 90, 247, 205, 174, 202, 109, 16, 23, 229, 164
+        )
+    }
+
     fun supabaseBaseUrl(): String = ""
     fun supabaseKey(): String = ""
+    fun licenseRpcBaseUrl(): String = licUrl
+    fun licenseRpcKey(): String = licKey
     fun tmdbApiKey(): String = tmdbKey
     fun tmdbBearerToken(): String = tmdbBearer
 

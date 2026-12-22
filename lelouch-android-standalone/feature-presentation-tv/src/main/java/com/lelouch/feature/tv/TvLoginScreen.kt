@@ -265,7 +265,7 @@ fun TvLoginScreen(
                         value = serverUrl,
                         onValueChange = { serverUrl = it },
                         label = { Text("URL del Servidor IPTV") },
-                        placeholder = { Text("http://67.220.71.35:8880") },
+                        placeholder = { Text("http://servidor.com:8080") },
                         leadingIcon = {
                             androidx.compose.material3.Icon(
                                 Icons.Default.Dns,
@@ -287,7 +287,7 @@ fun TvLoginScreen(
                         value = username,
                         onValueChange = { username = it },
                         label = { Text("Usuario") },
-                        placeholder = { Text("@full2") },
+                        placeholder = { Text("usuario") },
                         leadingIcon = {
                             androidx.compose.material3.Icon(
                                 Icons.Default.Person,

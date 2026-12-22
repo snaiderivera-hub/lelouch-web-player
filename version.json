@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.165",
-  "versionCode": 1000165,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.165/app-release.apk",
-  "changelog": "- v1.0.165 Móvil y TV Box: fix definitivo del teclado que se cerraba al escribir la primera letra en el buscador de Películas y Series en teléfono; consola naranja de descarga en TV Box (parte inferior sin tapar el selector de cuentas), protección anti-borrado si el servidor devuelve 0 canales en vivo, y parser Xtream tolerante (stream_id texto/número y JSON objeto/array).",
-  "version": "1.0.165"
+  "versionName": "1.0.166",
+  "versionCode": 1000166,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.166/app-release.apk",
+  "changelog": "- v1.0.166: Nuevo panel en Ajustes «Licencias Standalone» para crear códigos de acceso, configurar límite de dispositivos (1..5), fechas de vencimiento, liberar equipos, pausar o eliminar desde tu APK personal.",
+  "version": "1.0.166"
 }

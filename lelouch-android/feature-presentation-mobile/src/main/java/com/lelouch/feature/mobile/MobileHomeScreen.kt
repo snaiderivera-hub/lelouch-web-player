@@ -4281,6 +4281,58 @@ private fun MobileSettingsTab(
                             modifier = Modifier.size(20.dp)
                         )
                     }
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+
+                    // Administrar Licencias / Códigos de acceso para la APK Standalone
+                    var isLicenseManagerOpen by remember { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { isLicenseManagerOpen = true },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(BixOrangeAccent.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Key,
+                                    contentDescription = null,
+                                    tint = BixOrangeAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    "Licencias Standalone",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    "Crear códigos, límite de equipos y vencimientos",
+                                    color = BixTextMuted,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = BixTextMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    if (isLicenseManagerOpen) {
+                        MobileLicenseManagerModal(onDismiss = { isLicenseManagerOpen = false })
+                    }
                 }
             }
         }
