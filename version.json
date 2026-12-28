@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.172",
-  "versionCode": 1000172,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.172/app-release.apk",
-  "changelog": "- v1.0.172: Iconos reales oficiales de plataformas (Netflix, Prime Video, Disney+, HBO Max, Apple TV+, Paramount+, Crunchyroll) ahora también en la vista Móvil, además del Home TV Coverflow dinámico.",
-  "version": "1.0.172"
+  "versionName": "1.0.173",
+  "versionCode": 1000173,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.173/app-release.apk",
+  "changelog": "- v1.0.173: Buscador integrado «🔍 Buscar subtítulos online» (OpenSubtitles en Español/Inglés) ahora también en el panel lateral D-Pad de Android TV / TV Box.",
+  "version": "1.0.173"
 }

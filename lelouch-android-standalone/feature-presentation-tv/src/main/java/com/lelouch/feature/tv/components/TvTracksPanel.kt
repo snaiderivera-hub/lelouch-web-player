@@ -58,6 +58,8 @@ import com.lelouch.core.designsystem.LelouchTextPrimary
 import com.lelouch.core.designsystem.LelouchTextSecondary
 import com.lelouch.core.player.AUTO_VIDEO_TRACK_ID
 import com.lelouch.core.player.LelouchPlayerEngine
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * FASE 36 & 37 · Panel de pistas y formato de pantalla para Android TV (D-pad).
@@ -68,6 +70,7 @@ import com.lelouch.core.player.LelouchPlayerEngine
 @Composable
 fun TvTracksPanel(
     engine: LelouchPlayerEngine,
+    contentTitle: String = "",
     currentResizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_FIT,
     onResizeModeChanged: ((Int) -> Unit)? = null,
     isCineZoom: Boolean = false,
@@ -78,21 +81,66 @@ fun TvTracksPanel(
     val state by engine.trackSelection.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val firstRowFocus = remember { FocusRequester() }
+    val coroutineScope = rememberCoroutineScope()
 
-    // Selector de archivo para subtítulos externos.
+    var onlineExpanded by remember { mutableStateOf(false) }
+    var onlineLoading by remember { mutableStateOf(false) }
+    var onlineApplyingId by remember { mutableStateOf<String?>(null) }
+    var onlineResolvedTitle by remember { mutableStateOf<String?>(null) }
+    var onlineResults by remember { mutableStateOf<List<TvOnlineSubtitleResult>>(emptyList()) }
+    var onlineError by remember { mutableStateOf<String?>(null) }
+
+    fun triggerTvOnlineSearch() {
+        val q = contentTitle.trim()
+        if (q.length < 2) {
+            onlineError = "No se detectó título para buscar subtítulos."
+            return
+        }
+        onlineLoading = true
+        onlineError = null
+        coroutineScope.launch {
+            val (resolved, list) = TvOnlineSubtitleSearcher.search(q)
+            onlineResolvedTitle = resolved
+            onlineResults = list
+            onlineLoading = false
+            if (list.isEmpty()) {
+                onlineError = "No se encontraron subtítulos online para «${TvOnlineSubtitleSearcher.cleanTitleForSearch(q)}»."
+            }
+        }
+    }
+
+    // Selector de archivo local para subtítulos externos (copiado seguro a cacheDir).
     val subtitlePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                var displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "subtitulo.srt"
+                context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0) {
+                            cursor.getString(idx)?.takeIf { it.isNotBlank() }?.let { displayName = it }
+                        }
+                    }
+                }
+                val ext = displayName.substringAfterLast('.', "srt").lowercase()
+                val safeExt = if (ext in listOf("srt", "vtt", "ass", "ssa", "ttml", "xml")) ext else "srt"
+                val cacheFile = java.io.File(context.cacheDir, "tv_ext_sub_${System.currentTimeMillis()}.$safeExt")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    cacheFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                val cleanLabel = displayName.substringBeforeLast('.').ifBlank { "Subtítulo externo" }
+                engine.addExternalSubtitle(
+                    uri = android.net.Uri.fromFile(cacheFile).toString(),
+                    label = cleanLabel
                 )
+                engine.resume()
+                android.widget.Toast.makeText(context, "Subtítulo cargado: $cleanLabel", android.widget.Toast.LENGTH_SHORT).show()
+                onDismiss()
             } catch (_: Exception) {
-                // Permiso no persistente: el subtítulo sigue válido en esta sesión.
+                android.widget.Toast.makeText(context, "No se pudo cargar el subtítulo", android.widget.Toast.LENGTH_SHORT).show()
             }
-            engine.addExternalSubtitle(uri.toString())
         }
     }
 
@@ -276,6 +324,83 @@ fun TvTracksPanel(
                         isSelected = state.subtitlesEnabled && track.isSelected,
                         onClick = { engine.selectSubtitleTrack(track.id) }
                     )
+                }
+                item {
+                    val cleanHint = remember(contentTitle) {
+                        TvOnlineSubtitleSearcher.cleanTitleForSearch(contentTitle).ifBlank { "este título" }
+                    }
+                    TrackRow(
+                        title = if (onlineLoading) "🔍 Buscando subtítulos online…" else "🔍 Buscar subtítulos online…",
+                        subtitle = "OpenSubtitles (Español/Inglés) para $cleanHint",
+                        isSelected = onlineExpanded,
+                        onClick = {
+                            onlineExpanded = !onlineExpanded
+                            if (onlineExpanded && onlineResults.isEmpty() && !onlineLoading) {
+                                triggerTvOnlineSearch()
+                            }
+                        }
+                    )
+                }
+                if (onlineExpanded) {
+                    if (onlineLoading) {
+                        item {
+                            EmptyHint("Buscando subtítulos en OpenSubtitles…")
+                        }
+                    }
+                    onlineResolvedTitle?.let { resolved ->
+                        if (onlineResults.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = "Resultados para: $resolved (${onlineResults.size})",
+                                    color = BixOrangeAccent,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                    onlineError?.let { err ->
+                        item {
+                            EmptyHint(err)
+                        }
+                    }
+                    items(onlineResults) { item ->
+                        val isDownloadingThis = onlineApplyingId == item.id
+                        TrackRow(
+                            title = if (isDownloadingThis) "Descargando y aplicando…" else "${item.langLabel} · ${item.releaseName.take(34)}",
+                            subtitle = if (item.releaseName.length > 34) item.releaseName else "OpenSubtitles (.srt UTF-8)",
+                            isSelected = isDownloadingThis,
+                            onClick = {
+                                if (onlineApplyingId != null) return@TrackRow
+                                onlineApplyingId = item.id
+                                coroutineScope.launch {
+                                    val file = TvOnlineSubtitleSearcher.downloadToCache(context, item)
+                                    onlineApplyingId = null
+                                    if (file != null) {
+                                        engine.addExternalSubtitle(
+                                            uri = android.net.Uri.fromFile(file).toString(),
+                                            label = "${item.langLabel} · ${item.releaseName.take(24)}",
+                                            language = item.langCode
+                                        )
+                                        engine.resume()
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "Subtítulo activado (${item.langLabel})",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                        onDismiss()
+                                    } else {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "No se pudo descargar ese subtítulo, prueba otro",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
                 item {
                     TrackRow(

@@ -4455,8 +4455,17 @@ fun TvHomeScreen(
 
         // CAPA 5.5: Panel de pistas (calidad / audio / subtítulos) — FASE 36
         if (isFullscreen && isTracksPanelVisible) {
+            val tvSubtitleQuery = remember(activeContentMeta) {
+                val m = activeContentMeta
+                when {
+                    m == null -> ""
+                    m.seasonNumber != null && m.episodeNumber != null -> "${m.title} S${m.seasonNumber}E${m.episodeNumber}"
+                    else -> m.title
+                }
+            }
             TvTracksPanel(
                 engine = playerEngine,
+                contentTitle = tvSubtitleQuery,
                 currentResizeMode = vodResizeMode,
                 onResizeModeChanged = { mode ->
                     vodResizeMode = mode
