@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.169",
-  "versionCode": 1000169,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.169/app-release.apk",
-  "changelog": "- v1.0.169: Corrección definitiva de renderizado de subtítulos .srt/.vtt en Media3 1.4.0 mediante SubtitleTranscodingExtractor (ahora aparecen en la lista de pistas y se renderizan en pantalla al instante).",
-  "version": "1.0.169"
+  "versionName": "1.0.170",
+  "versionCode": 1000170,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.170/app-release.apk",
+  "changelog": "- v1.0.170: Nuevo interruptor en Ajustes «Categorías en Películas y Series» para activar/ocultar la barra deslizable de categorías justo debajo del Hero y encima de la grilla.",
+  "version": "1.0.170"
 }

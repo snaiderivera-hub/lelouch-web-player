@@ -427,6 +427,9 @@ fun MobileHomeScreen(
     var portalFeedData by remember(activeSource?.id) { mutableStateOf<PortalFeedData?>(null) }
     var selectedMovieCategoryId by remember(activeSource?.id) { mutableStateOf("all") }
     var selectedSeriesCategoryId by remember(activeSource?.id) { mutableStateOf("all") }
+    var showVodSeriesCategories by remember {
+        mutableStateOf(hiddenPrefs.getBoolean("show_vod_series_categories", false))
+    }
     var isFavoritesSheetOpen by remember { mutableStateOf(false) }
     var activeNextEpisode by remember(activeSource?.id) { mutableStateOf<Triple<String, String, Episode>?>(null) }
     var activeSeriesEpisodesQueue by remember(activeSource?.id) { mutableStateOf<List<Episode>>(emptyList()) }
@@ -1135,6 +1138,7 @@ fun MobileHomeScreen(
                             categories = movieCategoryList,
                             selectedCategoryId = selectedMovieCategoryId,
                             onSelectCategory = { selectedMovieCategoryId = it },
+                            showCategoriesBar = showVodSeriesCategories,
                             onMovieClick = { openMovieDetail(it) },
                             searchQuery = searchQuery,
                             onSearchChange = { searchQuery = it },
@@ -1146,6 +1150,7 @@ fun MobileHomeScreen(
                             categories = seriesCategoryList,
                             selectedCategoryId = selectedSeriesCategoryId,
                             onSelectCategory = { selectedSeriesCategoryId = it },
+                            showCategoriesBar = showVodSeriesCategories,
                             onSeriesClick = { openSeriesDetail(it) },
                             searchQuery = searchQuery,
                             onSearchChange = { searchQuery = it },
@@ -1181,6 +1186,15 @@ fun MobileHomeScreen(
                             moviesHiddenCount = vodCategories.count { hiddenMovieCategories.contains(it.categoryName) || hiddenMovieCategories.contains(it.categoryId) },
                             seriesTotal = seriesCategories.size,
                             seriesHiddenCount = seriesCategories.count { hiddenSeriesCategories.contains(it.categoryName) || hiddenSeriesCategories.contains(it.categoryId) },
+                            showVodSeriesCategories = showVodSeriesCategories,
+                            onToggleVodSeriesCategories = { enabled ->
+                                showVodSeriesCategories = enabled
+                                hiddenPrefs.edit().putBoolean("show_vod_series_categories", enabled).apply()
+                                if (!enabled) {
+                                    selectedMovieCategoryId = "all"
+                                    selectedSeriesCategoryId = "all"
+                                }
+                            },
                             onOpenCategoryManager = { scope ->
                                 categoryManagerInitialScope = scope
                                 isCategoryManagerModalOpen = true
@@ -2579,6 +2593,7 @@ private fun MobileMoviesTab(
     categories: List<MobileCategoryItem>,
     selectedCategoryId: String,
     onSelectCategory: (String) -> Unit,
+    showCategoriesBar: Boolean = false,
     onMovieClick: (VodMovie) -> Unit,
     searchQuery: String = "",
     onSearchChange: (String) -> Unit = {},
@@ -2589,7 +2604,18 @@ private fun MobileMoviesTab(
         return
     }
 
-    val heroItems = remember(movies) { movies.take(8) }
+    val activeCatName = remember(selectedCategoryId, categories) {
+        categories.firstOrNull { it.id == selectedCategoryId }?.name.orEmpty()
+    }
+    val displayedMovies = remember(movies, showCategoriesBar, selectedCategoryId, activeCatName) {
+        if (!showCategoriesBar || selectedCategoryId == "all" || selectedCategoryId.isBlank()) movies
+        else movies.filter {
+            it.categoryId.equals(selectedCategoryId, ignoreCase = true) ||
+                (activeCatName.isNotBlank() && it.categoryName.equals(activeCatName, ignoreCase = true))
+        }
+    }
+
+    val heroItems = remember(displayedMovies) { displayedMovies.take(8) }
     val heroPagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { heroItems.size.coerceAtLeast(1) })
     val heroTmdbMap = remember { mutableStateMapOf<Int, TmdbHeroMatch?>() }
 
@@ -2775,12 +2801,22 @@ private fun MobileMoviesTab(
             }
         }
 
-            if (movies.isEmpty()) {
+            if (showCategoriesBar && categories.isNotEmpty()) {
+                item(key = "mobile_movies_categories_bar", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    MobileCatalogCategoryStrip(
+                        categories = categories,
+                        selectedCategoryId = selectedCategoryId,
+                        onSelectCategory = onSelectCategory
+                    )
+                }
+            }
+
+            if (displayedMovies.isEmpty()) {
                 item(key = "mobile_movies_empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                    EmptyState("Sin películas encontradas", "Ajusta tu búsqueda")
+                    EmptyState("Sin películas encontradas", "Ajusta tu búsqueda o categoría")
                 }
             } else {
-                itemsIndexed(movies, key = { idx, movie -> "mobile_movie_${movie.streamId}_${movie.id}_$idx" }) { _, movie ->
+                itemsIndexed(displayedMovies, key = { idx, movie -> "mobile_movie_${movie.streamId}_${movie.id}_$idx" }) { _, movie ->
                     Box(modifier = Modifier.padding(horizontal = 4.dp)) {
                         MovieGridCard(movie = movie, onClick = { onMovieClick(movie) })
                     }
@@ -2798,6 +2834,7 @@ private fun MobileSeriesTab(
     categories: List<MobileCategoryItem>,
     selectedCategoryId: String,
     onSelectCategory: (String) -> Unit,
+    showCategoriesBar: Boolean = false,
     onSeriesClick: (Series) -> Unit,
     searchQuery: String = "",
     onSearchChange: (String) -> Unit = {},
@@ -2808,7 +2845,18 @@ private fun MobileSeriesTab(
         return
     }
 
-    val heroItems = remember(seriesList) { seriesList.take(8) }
+    val activeCatName = remember(selectedCategoryId, categories) {
+        categories.firstOrNull { it.id == selectedCategoryId }?.name.orEmpty()
+    }
+    val displayedSeries = remember(seriesList, showCategoriesBar, selectedCategoryId, activeCatName) {
+        if (!showCategoriesBar || selectedCategoryId == "all" || selectedCategoryId.isBlank()) seriesList
+        else seriesList.filter {
+            it.categoryId.equals(selectedCategoryId, ignoreCase = true) ||
+                (activeCatName.isNotBlank() && it.categoryName.equals(activeCatName, ignoreCase = true))
+        }
+    }
+
+    val heroItems = remember(displayedSeries) { displayedSeries.take(8) }
     val heroPagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { heroItems.size.coerceAtLeast(1) })
     val heroTmdbMap = remember { mutableStateMapOf<Int, TmdbHeroMatch?>() }
 
@@ -2993,16 +3041,70 @@ private fun MobileSeriesTab(
             }
         }
 
-            if (seriesList.isEmpty()) {
+            if (showCategoriesBar && categories.isNotEmpty()) {
+                item(key = "mobile_series_categories_bar", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    MobileCatalogCategoryStrip(
+                        categories = categories,
+                        selectedCategoryId = selectedCategoryId,
+                        onSelectCategory = onSelectCategory
+                    )
+                }
+            }
+
+            if (displayedSeries.isEmpty()) {
                 item(key = "mobile_series_empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                    EmptyState("Sin series encontradas", "Ajusta tu búsqueda")
+                    EmptyState("Sin series encontradas", "Ajusta tu búsqueda o categoría")
                 }
             } else {
-                itemsIndexed(seriesList, key = { idx, s -> "mobile_series_${s.seriesId}_$idx" }) { _, s ->
+                itemsIndexed(displayedSeries, key = { idx, s -> "mobile_series_${s.seriesId}_$idx" }) { _, s ->
                     Box(modifier = Modifier.padding(horizontal = 4.dp)) {
                         SeriesGridCard(series = s, onClick = { onSeriesClick(s) })
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MobileCatalogCategoryStrip(
+    categories: List<MobileCategoryItem>,
+    selectedCategoryId: String,
+    onSelectCategory: (String) -> Unit
+) {
+    val itemsList = remember(categories) {
+        if (categories.any { it.id == "all" }) categories
+        else listOf(MobileCategoryItem("all", "Todas")) + categories
+    }
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 4.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(itemsList, key = { "mob_cat_${it.id}_${it.name}" }) { cat ->
+            val isSelected = selectedCategoryId == cat.id
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (isSelected) BixOrangeAccent else Color(0xFF14161F))
+                    .border(
+                        1.dp,
+                        if (isSelected) BixOrangeAccent else Color(0xFF252938),
+                        RoundedCornerShape(18.dp)
+                    )
+                    .clickable { onSelectCategory(cat.id) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = cat.name,
+                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.8f),
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -3289,6 +3391,8 @@ private fun MobileSettingsTab(
     liveTotal: Int, liveHiddenCount: Int,
     moviesTotal: Int, moviesHiddenCount: Int,
     seriesTotal: Int, seriesHiddenCount: Int,
+    showVodSeriesCategories: Boolean = false,
+    onToggleVodSeriesCategories: (Boolean) -> Unit = {},
     onOpenCategoryManager: (MobileCategoryScope) -> Unit
 ) {
     var seriesOptimizedView by remember { mutableStateOf(true) }
@@ -4319,6 +4423,59 @@ private fun MobileSettingsTab(
                             contentDescription = null,
                             tint = BixTextMuted,
                             modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+
+                    // Interruptor para mostrar barra de categorías en Películas y Series
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleVodSeriesCategories(!showVodSeriesCategories) },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color.White.copy(alpha = 0.08f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.ViewList,
+                                    contentDescription = null,
+                                    tint = if (showVodSeriesCategories) BixOrangeAccent else Color.White.copy(0.75f),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    "Categorías en Películas y Series",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    if (showVodSeriesCategories) "Barra de categorías visible en Películas y Series" else "Activa para filtrar películas y series por categoría",
+                                    color = BixTextMuted,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = showVodSeriesCategories,
+                            onCheckedChange = onToggleVodSeriesCategories,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = BixOrangeAccent
+                            )
                         )
                     }
 
