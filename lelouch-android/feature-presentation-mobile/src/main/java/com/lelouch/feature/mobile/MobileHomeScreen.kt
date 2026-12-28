@@ -195,13 +195,21 @@ fun MobileHomeScreen(
         onDispose { onPlaybackActiveChanged(false) }
     }
 
+    // Bandera para evitar que el selector de archivos de subtítulos (DocumentsUI) dispare el cierre del reproductor en ON_STOP
+    var isPickingExternalSubtitle by remember { mutableStateOf(false) }
+
     // Limpieza de ciclo de vida al salir de la aplicación (ON_STOP)
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, isInPictureInPicture) {
+    DisposableEffect(lifecycleOwner, isInPictureInPicture, isPickingExternalSubtitle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                // Si la app pasa a segundo plano y no está en modo flotante Picture-in-Picture:
-                if (!isInPictureInPicture) {
+                if (isPickingExternalSubtitle) {
+                    // Pausar suavemente mientras el usuario elige el archivo .srt/.vtt sin salir de la película
+                    if (activeStreamUrl != null) {
+                        playerEngine.pause()
+                    }
+                } else if (!isInPictureInPicture) {
+                    // Si la app pasa a segundo plano y no está en modo flotante Picture-in-Picture:
                     searchQuery = "" // Limpia el buscador para no dejarlo filtrando al reingresar
                     if (isPlayerFullscreen) {
                         isPlayerFullscreen = false // Sale del reproductor en pantalla completa
@@ -1334,11 +1342,23 @@ fun MobileHomeScreen(
                 }
             }
 
-            // Auto-hide timer y ocultado limpio cuando hay error
-            LaunchedEffect(isOverlayVisible, playbackState) {
-                if (playbackState is PlaybackState.Error) {
+            // Auto-hide timer: usar booleanos (no playbackState completo, que cambia cada 500ms por positionMs
+            // y reiniciaba el delay sin dejar ocultar jamás los controles).
+            val isPlayingNow = playbackState is PlaybackState.Playing
+            val isErrorNow = playbackState is PlaybackState.Error
+            LaunchedEffect(isErrorNow) {
+                if (isErrorNow) isOverlayVisible = false
+            }
+            // Al comenzar a reproducir por primera vez, ocultar los controles rápidamente
+            LaunchedEffect(isPlayingNow) {
+                if (isPlayingNow && isOverlayVisible) {
+                    kotlinx.coroutines.delay(800L)
                     isOverlayVisible = false
-                } else if (isOverlayVisible && playbackState is PlaybackState.Playing) {
+                }
+            }
+            // Cada vez que el usuario toca para mostrar los controles mientras reproduce, auto-ocultar a los 3.5s
+            LaunchedEffect(isOverlayVisible, isPlayingNow) {
+                if (isOverlayVisible && isPlayingNow) {
                     kotlinx.coroutines.delay(3500L)
                     isOverlayVisible = false
                 }
@@ -1392,6 +1412,7 @@ fun MobileHomeScreen(
                             mobileResizeMode = newMode
                             hiddenPrefs.edit().putInt("mobile_video_resize_mode", newMode).apply()
                         },
+                        onPickingSubtitleChanged = { picking -> isPickingExternalSubtitle = picking },
                         onDismiss = { isTracksSheetVisible = false }
                     )
                 }
@@ -5544,6 +5565,10 @@ private fun MobileLanguageSelectorDialog(
 private fun MobileInterfaceSelectorDialog(
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val uiModePrefs = remember { context.getSharedPreferences("lelouch_ui_mode", android.content.Context.MODE_PRIVATE) }
+    val currentMode = remember { uiModePrefs.getString("ui_mode_override", "AUTO") ?: "AUTO" }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -5574,18 +5599,23 @@ private fun MobileInterfaceSelectorDialog(
                 }
 
                 Text(
-                    text = "Lelouch Plus integra dos interfaces nativas completas adaptadas a cada pantalla:",
+                    text = "Elige la interfaz que quieres usar ahora mismo en este dispositivo:",
                     color = BixTextMuted,
                     fontSize = 12.sp
                 )
 
-                // Opción 1: Modo Móvil (Activo)
+                // Opción 1: Modo Móvil
+                val isMobileSelected = currentMode != "TV"
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(LelouchCyanAccent.copy(alpha = 0.12f))
-                        .border(1.dp, LelouchCyanAccent, RoundedCornerShape(12.dp))
+                        .background(if (isMobileSelected) LelouchCyanAccent.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.04f))
+                        .border(1.dp, if (isMobileSelected) LelouchCyanAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                        .clickable {
+                            uiModePrefs.edit().putString("ui_mode_override", "MOBILE").apply()
+                            onDismiss()
+                        }
                         .padding(14.dp)
                 ) {
                     Row(
@@ -5605,18 +5635,20 @@ private fun MobileInterfaceSelectorDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Modo Móvil / Tablet", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Spacer(Modifier.width(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(LelouchCyanAccent)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text("ACTIVO", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                if (isMobileSelected) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(LelouchCyanAccent)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text("ACTIVO", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                    }
                                 }
                             }
                             Text(
-                                "Diseño táctil vertical y horizontal, barra inferior fija, mini-reproductor arrastrable y controles gestuales.",
+                                "Diseño táctil vertical y horizontal, barra inferior fija, mini-reproductor y controles gestuales.",
                                 color = BixTextMuted,
                                 fontSize = 11.sp
                             )
@@ -5625,12 +5657,17 @@ private fun MobileInterfaceSelectorDialog(
                 }
 
                 // Opción 2: Modo Android TV / TV Box
+                val isTvSelected = currentMode == "TV"
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                        .background(if (isTvSelected) BixOrangeAccent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f))
+                        .border(1.dp, if (isTvSelected) BixOrangeAccent else Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                        .clickable {
+                            uiModePrefs.edit().putString("ui_mode_override", "TV").apply()
+                            onDismiss()
+                        }
                         .padding(14.dp)
                 ) {
                     Row(
@@ -5641,10 +5678,10 @@ private fun MobileInterfaceSelectorDialog(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.08f)),
+                                .background(BixOrangeAccent.copy(alpha = 0.22f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Tv, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.Tv, contentDescription = null, tint = BixOrangeAccent, modifier = Modifier.size(22.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -5654,14 +5691,14 @@ private fun MobileInterfaceSelectorDialog(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
-                                        .background(Color.White.copy(alpha = 0.15f))
+                                        .background(BixOrangeAccent)
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
-                                    Text("TV BOX", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text("PROBAR TV", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
                                 }
                             }
                             Text(
-                                "Navegación neón D-Pad para control remoto, sintonía numérica HDMI-CEC y portal dashboard de gran formato.",
+                                "Activa la vista horizontal de TV Box en tu teléfono. Toca «📱 Modo Móvil» abajo para regresar.",
                                 color = BixTextMuted,
                                 fontSize = 11.sp
                             )

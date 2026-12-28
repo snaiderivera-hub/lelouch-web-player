@@ -189,8 +189,11 @@ class LelouchPlayerEngine(
     }
 
     private val vodHttpDataSourceFactory: androidx.media3.datasource.DataSource.Factory by lazy {
-        OkHttpDataSource.Factory(vodHttpClient)
-            .setUserAgent(config.userAgent)
+        androidx.media3.datasource.DefaultDataSource.Factory(
+            context,
+            OkHttpDataSource.Factory(vodHttpClient)
+                .setUserAgent(config.userAgent)
+        )
     }
 
     private val vodMediaSourceFactory by lazy {
@@ -1026,7 +1029,6 @@ class LelouchPlayerEngine(
         val mediaItem = MediaItem.Builder()
             .setUri(uri)
             .setMediaId("attempt_$attemptId")
-            .setSubtitleConfigurations(externalSubtitleConfigs)
             .apply {
                 if (liveConfig != null) {
                     setLiveConfiguration(liveConfig)
@@ -1039,7 +1041,7 @@ class LelouchPlayerEngine(
             }
             .build()
 
-        return if (isHls) {
+        val baseSource: MediaSource = if (isHls) {
             HlsMediaSource.Factory(httpDataSourceFactory)
                 .setAllowChunklessPreparation(config.allowChunklessPreparation)
                 .setLoadErrorHandlingPolicy(retryPolicy)
@@ -1049,6 +1051,18 @@ class LelouchPlayerEngine(
                 .setLoadErrorHandlingPolicy(retryPolicy)
                 .createMediaSource(mediaItem)
         }
+
+        if (externalSubtitleConfigs.isEmpty()) return baseSource
+
+        // Envolver subtítulos externos con DefaultDataSource (soporta file:// y content:// sin crashear OkHttp)
+        val subtitleDataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context)
+        val subtitleSources = externalSubtitleConfigs.map { subCfg ->
+            androidx.media3.exoplayer.source.SingleSampleMediaSource.Factory(subtitleDataSourceFactory)
+                .createMediaSource(subCfg, C.TIME_UNSET)
+        }
+        return androidx.media3.exoplayer.source.MergingMediaSource(
+            *(arrayOf(baseSource) + subtitleSources.toTypedArray())
+        )
     }
 
     private fun updateState(isPlaying: Boolean) {
@@ -1485,17 +1499,22 @@ class LelouchPlayerEngine(
      */
     private fun rebuildCurrentMediaSource() {
         val url = _currentUrl.value ?: return
-        val position = exoPlayer.currentPosition
-        val playWhenReady = exoPlayer.playWhenReady
-        val mediaSource = buildMediaSource(url, currentAttemptId)
-        exoPlayer.setMediaSource(mediaSource)
-        exoPlayer.prepare()
-        if (isCurrentStreamLive) {
-            exoPlayer.seekToDefaultPosition()
-        } else if (position > 0L) {
-            exoPlayer.seekTo(position)
+        runCatching {
+            val position = exoPlayer.currentPosition
+            val playWhenReady = exoPlayer.playWhenReady
+            val mediaSource = buildMediaSource(url, currentAttemptId)
+            exoPlayer.setMediaSource(mediaSource)
+            exoPlayer.prepare()
+            if (isCurrentStreamLive) {
+                exoPlayer.seekToDefaultPosition()
+            } else if (position > 0L) {
+                exoPlayer.seekTo(position)
+            }
+            exoPlayer.playWhenReady = playWhenReady
+        }.onFailure { err ->
+            android.util.Log.e("LelouchPlayer", "Error al recargar subtítulos externos: ${err.message}", err)
+            externalSubtitleConfigs.clear()
         }
-        exoPlayer.playWhenReady = playWhenReady
     }
 
 

@@ -63,9 +63,36 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val app = LelouchApplication.instance
-        val isTv = isAndroidTvDevice()
+        val hardwareIsTv = isAndroidTvDevice()
+        val uiModePrefs = getSharedPreferences("lelouch_ui_mode", Context.MODE_PRIVATE)
 
         setContent {
+            var uiModeOverride by remember {
+                mutableStateOf(uiModePrefs.getString("ui_mode_override", "AUTO") ?: "AUTO")
+            }
+            DisposableEffect(uiModePrefs) {
+                val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+                    if (key == "ui_mode_override") {
+                        uiModeOverride = prefs.getString("ui_mode_override", "AUTO") ?: "AUTO"
+                    }
+                }
+                uiModePrefs.registerOnSharedPreferenceChangeListener(listener)
+                onDispose { uiModePrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+            }
+            val isTv = when (uiModeOverride) {
+                "TV" -> true
+                "MOBILE" -> false
+                else -> hardwareIsTv
+            }
+            LaunchedEffect(isTv, hardwareIsTv) {
+                if (!hardwareIsTv) {
+                    requestedOrientation = if (isTv) {
+                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    } else {
+                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                }
+            }
             val bootstrapViewModel = remember { SourceBootstrapViewModel(app.authRepository) }
             val bootstrapState by bootstrapViewModel.bootstrapState.collectAsStateWithLifecycle()
             val activeSource by app.authRepository.getActiveSource().collectAsStateWithLifecycle(initialValue = null)
@@ -596,6 +623,35 @@ class MainActivity : ComponentActivity() {
                                 onLogout = ::onLogout,
                                 onDismiss = { isManualAdminModalVisible = false }
                             )
+                        }
+
+                        // Botón rápido para volver a Modo Móvil cuando se previsualiza la interfaz TV en teléfono
+                        if (!hardwareIsTv) {
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(start = 16.dp, bottom = 14.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.BottomStart
+                            ) {
+                                androidx.compose.material3.Button(
+                                    onClick = {
+                                        uiModePrefs.edit().putString("ui_mode_override", "MOBILE").apply()
+                                    },
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = androidx.compose.ui.graphics.Color(0xDD14161E),
+                                        contentColor = androidx.compose.ui.graphics.Color.White
+                                    ),
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.height(34.dp)
+                                ) {
+                                    androidx.compose.material3.Text(
+                                        text = "📱 Modo Móvil",
+                                        fontSize = 11.sp,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.166",
-  "versionCode": 1000166,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.166/app-release.apk",
-  "changelog": "- v1.0.166: Nuevo panel en Ajustes «Licencias Standalone» para crear códigos de acceso, configurar límite de dispositivos (1..5), fechas de vencimiento, liberar equipos, pausar o eliminar desde tu APK personal.",
-  "version": "1.0.166"
+  "versionName": "1.0.167",
+  "versionCode": 1000167,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.167/app-release.apk",
+  "changelog": "- v1.0.167: Cambio real de interfaz Móvil ↔ TV Box desde Ajustes con botón flotante para regresar, auto-ocultado de controles al reproducir (0.8s al iniciar / 3.5s tras toque) y protección al cargar subtítulos externos sin cerrar la película.",
+  "version": "1.0.167"
 }

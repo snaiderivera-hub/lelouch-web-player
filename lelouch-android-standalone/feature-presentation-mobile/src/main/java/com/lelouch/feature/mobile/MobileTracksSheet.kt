@@ -60,6 +60,7 @@ fun MobileTracksSheet(
     engine: LelouchPlayerEngine,
     currentResizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
     onResizeModeChanged: ((Int) -> Unit)? = null,
+    onPickingSubtitleChanged: (Boolean) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val state by engine.trackSelection.collectAsState()
@@ -70,16 +71,39 @@ fun MobileTracksSheet(
     val subtitlePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
+        onPickingSubtitleChanged(false)
         if (uri != null) {
             try {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                // Copiar a archivo local en cacheDir para evitar SecurityException o URIs content:// sin extensión
+                var displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "subtitulo.srt"
+                context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0) {
+                            cursor.getString(idx)?.takeIf { it.isNotBlank() }?.let { displayName = it }
+                        }
+                    }
+                }
+                val ext = displayName.substringAfterLast('.', "srt").lowercase()
+                val safeExt = if (ext in listOf("srt", "vtt", "ass", "ssa", "ttml", "xml")) ext else "srt"
+                val cacheFile = java.io.File(context.cacheDir, "ext_sub_${System.currentTimeMillis()}.$safeExt")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    cacheFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                val cleanLabel = displayName.substringBeforeLast('.').ifBlank { "Subtítulo externo" }
+                engine.addExternalSubtitle(
+                    uri = android.net.Uri.fromFile(cacheFile).toString(),
+                    label = cleanLabel
                 )
-            } catch (_: Exception) {
-                // Permiso no persistente: el subtítulo sigue disponible en esta sesión.
+                engine.resume()
+                android.widget.Toast.makeText(context, "Subtítulo cargado: $cleanLabel", android.widget.Toast.LENGTH_SHORT).show()
+                onDismiss()
+            } catch (e: Exception) {
+                android.util.Log.e("MobileTracksSheet", "Error cargando subtítulo: ${e.message}", e)
+                android.widget.Toast.makeText(context, "No se pudo cargar el subtítulo", android.widget.Toast.LENGTH_SHORT).show()
             }
-            engine.addExternalSubtitle(uri.toString())
+        } else {
+            engine.resume()
         }
     }
 
@@ -225,6 +249,7 @@ fun MobileTracksSheet(
                 subtitle = ".srt · .vtt · .ass · .ttml",
                 isSelected = false,
                 onClick = {
+                    onPickingSubtitleChanged(true)
                     subtitlePicker.launch(
                         arrayOf(
                             "application/x-subrip",

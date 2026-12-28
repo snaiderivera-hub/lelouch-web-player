@@ -8,7 +8,9 @@ import com.lelouch.core.model.TmdbHeroMatch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -109,25 +111,55 @@ fun TvPortalDashboard(
     val homeMovies = remember(visibleMovies) { visibleMovies.take(15) }
     val homeSeries = remember(visibleSeriesList) { visibleSeriesList.take(15) }
 
-    val heroBtnRequester = remember { firstItemRequester ?: FocusRequester() }
-    val heroInfoRequester = remember { FocusRequester() }
+    val coverRequesters = remember { List(7) { FocusRequester() } }
+    val liveCenterRequester = firstItemRequester ?: coverRequesters[3]
 
-    val pillRequesters = remember { List(4) { FocusRequester() } }
-
-    val featuredMovie = remember(visibleMovies) {
-        val pool = visibleMovies.filter { !it.name.isBlank() }
-        val withBackdrop = pool.filter { !it.backdropPath.isNullOrBlank() }
-        val topCandidates = withBackdrop.filter { it.rating >= 6.0 || (it.plot?.length ?: 0) > 40 }
-        when {
-            topCandidates.isNotEmpty() -> topCandidates.shuffled().first()
-            withBackdrop.isNotEmpty() -> withBackdrop.shuffled().first()
-            pool.isNotEmpty() -> pool.shuffled().first()
-            else -> null
-        }
+    // Sub-hubs dinámicos para Infantil, Animes y Novelas (incluyen películas, series y canales en vivo)
+    val kidsHub = remember(allCleanMovies, allCleanSeries, allCleanChannels, vodCatMap, seriesCatMap, liveCatMap) {
+        buildCustomCategoryHub(
+            id = "kids",
+            title = "Infantil",
+            accentColor = Color(0xFF38BDF8),
+            keywords = listOf(
+                "infantil", "infantis", "kids", "niños", "ninos", "animación", "animacion",
+                "familia", "family", "dibujos", "cartoon", "disney", "pixar", "dreamworks",
+                "nickelodeon", "nick jr", "discovery kids", "baby"
+            ),
+            movies = allCleanMovies,
+            seriesList = allCleanSeries,
+            liveChannels = allCleanChannels,
+            vodCatMap = vodCatMap,
+            seriesCatMap = seriesCatMap,
+            liveCatMap = liveCatMap
+        )
     }
-    val featuredSeries = remember(visibleSeriesList) {
-        visibleSeriesList.firstOrNull { !it.backdropPath.isNullOrBlank() || !it.cover.isNullOrBlank() }
-            ?: visibleSeriesList.firstOrNull()
+    val animeHub = remember(allCleanMovies, allCleanSeries, allCleanChannels, vodCatMap, seriesCatMap, liveCatMap) {
+        buildCustomCategoryHub(
+            id = "anime",
+            title = "Animes",
+            accentColor = Color(0xFFFF6B00),
+            keywords = listOf("anime", "animé", "crunchyroll", "shonen", "manga", "dragon ball", "naruto", "one piece"),
+            movies = allCleanMovies,
+            seriesList = allCleanSeries,
+            liveChannels = allCleanChannels,
+            vodCatMap = vodCatMap,
+            seriesCatMap = seriesCatMap,
+            liveCatMap = liveCatMap
+        )
+    }
+    val novelasHub = remember(allCleanMovies, allCleanSeries, allCleanChannels, vodCatMap, seriesCatMap, liveCatMap) {
+        buildCustomCategoryHub(
+            id = "novelas",
+            title = "Novelas",
+            accentColor = Color(0xFFEC4899),
+            keywords = listOf("novela", "novelas", "telenovela", "telenovelas", "dorama", "doramas", "k-drama", "kdrama", "turca", "turcas"),
+            movies = allCleanMovies,
+            seriesList = allCleanSeries,
+            liveChannels = allCleanChannels,
+            vodCatMap = vodCatMap,
+            seriesCatMap = seriesCatMap,
+            liveCatMap = liveCatMap
+        )
     }
 
     var selectedPlatform by remember { mutableStateOf<TvPlatformHubSpec?>(null) }
@@ -151,19 +183,25 @@ fun TvPortalDashboard(
     val headerFocusRequester = remember { FocusRequester() }
     val favoritesFocusRequester = remember { FocusRequester() }
     val settingsFocusRequester = remember { FocusRequester() }
+    val heroPlayTarget = liveCenterRequester
 
-    // Una cuenta sin películas ni series destacadas no compone el hero. Sus FocusRequester
-    // quedan sin `Modifier.focusRequester` adjunto y mover el D-Pad hacia ellos lanza
-    // "FocusRequester is not initialized". Sin hero el foco baja a la primera píldora y
-    // hacia arriba va a la cabecera (lupa/engranaje), que siempre está adjunta.
-    val hasHero = featuredMovie != null || featuredSeries != null
-    val heroPlayTarget = if (hasHero) heroBtnRequester else pillRequesters[0]
-    val heroUpTarget = if (hasHero) heroBtnRequester else headerFocusRequester
-    val heroInfoUpTarget = if (hasHero) heroInfoRequester else settingsFocusRequester
+    // Reloj y fecha en vivo para la esquina superior derecha
+    var clockTime by remember { mutableStateOf("") }
+    var clockDate by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        val timeFmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        val dateFmt = java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale("es", "ES"))
+        while (true) {
+            val now = java.util.Date()
+            clockTime = timeFmt.format(now)
+            clockDate = dateFmt.format(now)
+            kotlinx.coroutines.delay(30_000L)
+        }
+    }
 
     LaunchedEffect(Unit) {
         try {
-            if (hasHero) heroBtnRequester.requestFocus() else pillRequesters[0].requestFocus()
+            liveCenterRequester.requestFocus()
         } catch (_: Exception) {}
     }
 
@@ -264,7 +302,9 @@ fun TvPortalDashboard(
                         )
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .tvTouchTap(onOpenAccountSwitcher)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -318,6 +358,7 @@ fun TvPortalDashboard(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .tvTouchTap(onNavigateToSearch)
                             .onFocusChanged { isBtnFocused = it.isFocused },
                         contentAlignment = Alignment.Center
                     ) {
@@ -354,6 +395,7 @@ fun TvPortalDashboard(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .tvTouchTap(onNavigateToFavorites)
                             .onFocusChanged { isFavBtnFocused = it.isFocused },
                         contentAlignment = Alignment.Center
                     ) {
@@ -391,6 +433,7 @@ fun TvPortalDashboard(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .tvTouchTap(onOpenSettings)
                             .onFocusChanged { isBtnFocused = it.isFocused },
                         contentAlignment = Alignment.Center
                     ) {
@@ -400,143 +443,142 @@ fun TvPortalDashboard(
                         )
                     }
                 }
+
+                // 4. Reloj y fecha en vivo
+                if (clockTime.isNotBlank()) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        modifier = Modifier.padding(start = 6.dp)
+                    ) {
+                        Text(
+                            text = clockTime,
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            text = clockDate,
+                            color = Color.White.copy(alpha = 0.65f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
             }
         }
 
+        Spacer(modifier = Modifier.height(6.dp))
+
         // ══════════════════════════════════════════════════════════════════════
-        // 1. HERO FEATURED BANNER TV (TMDB HD ENRICHED + D-PAD)
+        // 1. CARRUSEL CENTRAL DE TARJETAS VERTICALES CON ZOOM D-PAD (ESTILO COVERFLOW)
         // ══════════════════════════════════════════════════════════════════════
-        if (featuredMovie != null) {
-            var tmdbHero by remember(featuredMovie.streamId) { mutableStateOf<TmdbHeroMatch?>(null) }
-            LaunchedEffect(featuredMovie.streamId, onEnrichHeroTmdb) {
-                if (onEnrichHeroTmdb != null) {
-                    tmdbHero = onEnrichHeroTmdb(featuredMovie.name, false, featuredMovie.year)
-                }
-            }
-            TvHeroBanner(
-                title = featuredMovie.name,
-                subtitle = featuredMovie.genre?.ifBlank { null } ?: featuredMovie.categoryName.ifBlank { "Película Destacada" },
-                rating = tmdbHero?.rating?.takeIf { it > 0.0 } ?: featuredMovie.rating,
-                year = tmdbHero?.year?.ifBlank { null } ?: featuredMovie.year,
-                plot = tmdbHero?.overview?.ifBlank { null } ?: featuredMovie.plot,
-                imageUrl = tmdbHero?.backdropUrl?.ifBlank { null }
-                    ?: featuredMovie.backdropPath?.ifBlank { null }
-                    ?: tmdbHero?.posterUrl?.ifBlank { null }
-                    ?: featuredMovie.streamIcon,
-                onPlayClick = { onMovieClick?.invoke(featuredMovie) ?: onNavigateToMovies() },
-                onInfoClick = { onMovieClick?.invoke(featuredMovie) ?: onNavigateToMovies() },
-                playFocusRequester = heroBtnRequester,
-                infoFocusRequester = heroInfoRequester,
-                sidebarRequester = sidebarRequester,
-                downRequester = pillRequesters[0],
-                upRequester = headerFocusRequester,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(230.dp)
+        val coverCards = remember(
+            moviesCount,
+            seriesCount,
+            kidsHub.totalCount,
+            liveChannelsCount,
+            animeHub.totalCount,
+            sportsCount,
+            novelasHub.totalCount
+        ) {
+            listOf(
+                TvCoverCardSpec(
+                    id = "movies",
+                    title = "PELÍCULAS",
+                    subtitle = if (moviesCount > 0) "$moviesCount PELÍCULAS" else "CATÁLOGO VOD",
+                    icon = "🎬",
+                    drawableRes = com.lelouch.feature.tv.R.drawable.tv_cover_movies,
+                    isCenterFeatured = false,
+                    onClick = onNavigateToMovies
+                ),
+                TvCoverCardSpec(
+                    id = "series",
+                    title = "SERIES",
+                    subtitle = if (seriesCount > 0) "$seriesCount SERIES" else "TEMPORADAS",
+                    icon = "🎞️",
+                    drawableRes = com.lelouch.feature.tv.R.drawable.tv_cover_series,
+                    isCenterFeatured = false,
+                    onClick = onNavigateToSeries
+                ),
+                TvCoverCardSpec(
+                    id = "kids",
+                    title = "INFANTIL",
+                    subtitle = if (kidsHub.totalCount > 0) "${kidsHub.totalCount} CONTENIDOS" else "NIÑOS Y FAMILIA",
+                    icon = "🧸",
+                    drawableRes = com.lelouch.feature.tv.R.drawable.tv_cover_kids,
+                    isCenterFeatured = false,
+                    onClick = { if (kidsHub.totalCount > 0) selectedPlatform = kidsHub else onNavigateToMovies() }
+                ),
+                TvCoverCardSpec(
+                    id = "live",
+                    title = "TV EN VIVO",
+                    subtitle = if (liveChannelsCount > 0) "$liveChannelsCount CANALES" else "EN DIRECTO",
+                    icon = "📺",
+                    drawableRes = com.lelouch.feature.tv.R.drawable.tv_cover_live,
+                    isCenterFeatured = true,
+                    onClick = onNavigateToLive
+                ),
+                TvCoverCardSpec(
+                    id = "anime",
+                    title = "ANIMES",
+                    subtitle = if (animeHub.totalCount > 0) "${animeHub.totalCount} ANIMES" else "ANIME HD",
+                    icon = "⚡",
+                    drawableRes = com.lelouch.feature.tv.R.drawable.tv_cover_anime,
+                    isCenterFeatured = false,
+                    onClick = { if (animeHub.totalCount > 0) selectedPlatform = animeHub else onNavigateToSeries() }
+                ),
+                TvCoverCardSpec(
+                    id = "sports",
+                    title = "DEPORTES",
+                    subtitle = if (sportsCount > 0) "$sportsCount CANALES" else "EN VIVO",
+                    icon = "⚽",
+                    drawableRes = com.lelouch.feature.tv.R.drawable.tv_cover_sports,
+                    isCenterFeatured = false,
+                    onClick = onNavigateToSports
+                ),
+                TvCoverCardSpec(
+                    id = "novelas",
+                    title = "NOVELAS",
+                    subtitle = if (novelasHub.totalCount > 0) "${novelasHub.totalCount} CONTENIDOS" else "DRAMAS",
+                    icon = "❤️",
+                    drawableRes = com.lelouch.feature.tv.R.drawable.tv_cover_novelas,
+                    isCenterFeatured = false,
+                    onClick = { if (novelasHub.totalCount > 0) selectedPlatform = novelasHub else onNavigateToSeries() }
+                )
             )
-        } else if (featuredSeries != null) {
-            var tmdbHero by remember(featuredSeries.seriesId) { mutableStateOf<TmdbHeroMatch?>(null) }
-            LaunchedEffect(featuredSeries.seriesId, onEnrichHeroTmdb) {
-                if (onEnrichHeroTmdb != null) {
-                    tmdbHero = onEnrichHeroTmdb(featuredSeries.name, true, featuredSeries.releaseDate?.take(4))
-                }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(276.dp)
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            coverCards.forEachIndexed { idx, card ->
+                val cardRequester = if (idx == 3) liveCenterRequester else coverRequesters[idx]
+                TvVerticalCoverflowCard(
+                    spec = card,
+                    focusRequester = cardRequester,
+                    modifier = Modifier
+                        .weight(if (card.isCenterFeatured) 1.55f else 1f)
+                        .fillMaxHeight(if (card.isCenterFeatured) 1f else 0.84f)
+                        .focusProperties {
+                            left = if (idx > 0) (if (idx - 1 == 3) liveCenterRequester else coverRequesters[idx - 1])
+                                else (sidebarRequester ?: FocusRequester.Cancel)
+                            right = if (idx < coverCards.lastIndex) (if (idx + 1 == 3) liveCenterRequester else coverRequesters[idx + 1])
+                                else FocusRequester.Cancel
+                            up = if (idx <= 3 && activeSource != null) accountPillFocusRequester else headerFocusRequester
+                        }
+                )
             }
-            TvHeroBanner(
-                title = featuredSeries.name,
-                subtitle = featuredSeries.genre?.ifBlank { null } ?: featuredSeries.categoryName.ifBlank { "Serie Destacada" },
-                rating = tmdbHero?.rating?.takeIf { it > 0.0 } ?: featuredSeries.rating,
-                year = tmdbHero?.year?.ifBlank { null } ?: featuredSeries.releaseDate?.take(4),
-                plot = tmdbHero?.overview?.ifBlank { null } ?: featuredSeries.plot,
-                imageUrl = tmdbHero?.backdropUrl?.ifBlank { null }
-                    ?: featuredSeries.backdropPath?.ifBlank { null }
-                    ?: tmdbHero?.posterUrl?.ifBlank { null }
-                    ?: featuredSeries.cover,
-                onPlayClick = { onSeriesClick?.invoke(featuredSeries) ?: onNavigateToSeries() },
-                onInfoClick = { onSeriesClick?.invoke(featuredSeries) ?: onNavigateToSeries() },
-                playFocusRequester = heroBtnRequester,
-                infoFocusRequester = heroInfoRequester,
-                sidebarRequester = sidebarRequester,
-                downRequester = pillRequesters[0],
-                upRequester = headerFocusRequester,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(230.dp)
-            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // ══════════════════════════════════════════════════════════════════════
-        // 2. PÍLDORAS DE CATEGORÍA NATIVAS CON FOCO D-PAD
-        // ══════════════════════════════════════════════════════════════════════
-        Text(
-            text = "EXPLORAR CATÁLOGO",
-            color = LelouchTextMuted,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TvCategoryPill(
-                icon = "📺",
-                label = "En Vivo",
-                count = liveChannelsCount,
-                onClick = onNavigateToLive,
-                focusRequester = pillRequesters[0],
-                modifier = Modifier.weight(1f).focusProperties {
-                    left = sidebarRequester ?: FocusRequester.Cancel
-                    right = pillRequesters[1]
-                    up = heroUpTarget
-                }
-            )
-            TvCategoryPill(
-                icon = "🎬",
-                label = "Películas",
-                count = moviesCount,
-                onClick = onNavigateToMovies,
-                focusRequester = pillRequesters[1],
-                modifier = Modifier.weight(1f).focusProperties {
-                    left = pillRequesters[0]
-                    right = pillRequesters[2]
-                    up = heroUpTarget
-                }
-            )
-            TvCategoryPill(
-                icon = "🎞️",
-                label = "Series",
-                count = seriesCount,
-                onClick = onNavigateToSeries,
-                focusRequester = pillRequesters[2],
-                modifier = Modifier.weight(1f).focusProperties {
-                    left = pillRequesters[1]
-                    right = pillRequesters[3]
-                    up = heroInfoUpTarget
-                }
-            )
-            TvCategoryPill(
-                icon = "⚽",
-                label = "Deportes",
-                count = sportsCount,
-                onClick = onNavigateToSports,
-                focusRequester = pillRequesters[3],
-                modifier = Modifier.weight(1f).focusProperties {
-                    left = pillRequesters[2]
-                    right = FocusRequester.Cancel
-                    up = heroInfoUpTarget
-                }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        // ══════════════════════════════════════════════════════════════════════
-        // 2B. HUB DE PLATAFORMAS (TARJETAS BLANCAS CON LOGOTIPOS D-PAD)
+        // 2B. HUB DE PLATAFORMAS (TARJETAS BLANCAS CON LOGOTIPOS D-PAD + TÁCTIL)
         // ══════════════════════════════════════════════════════════════════════
         if (platformHubItems.isNotEmpty()) {
             TvPlatformHubSection(
@@ -547,34 +589,7 @@ fun TvPortalDashboard(
         }
 
         // ══════════════════════════════════════════════════════════════════════
-        // 3. CARRUSEL HORIZONTAL TV: CANALES EN VIVO & DEPORTES
-        // ══════════════════════════════════════════════════════════════════════
-        if (visibleChannels.isNotEmpty()) {
-            TvSwimlaneHeader(
-                title = "🔴 CANALES EN VIVO & DEPORTES",
-                actionText = "Ver todos [>]",
-                barColor = Color(0xFFFF5252),
-                onActionClick = onNavigateToLive
-            )
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(homeChannels, key = { "tv_dash_ch_" + it.id + "_" + it.streamId }) { channel ->
-                    TvStreamCard(
-                        channel = channel,
-                        onClick = { onChannelClick?.invoke(channel) ?: onNavigateToLive() }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-        }
-
-        // ══════════════════════════════════════════════════════════════════════
-        // 4. CARRUSEL HORIZONTAL TV: PARTIDOS & EVENTOS EN VIVO
+        // 3. PARTIDOS & EVENTOS EN VIVO (SOLO SI HAY PARTIDOS ACTIVOS)
         // ══════════════════════════════════════════════════════════════════════
         if (portalFeedData?.liveMatches?.isNotEmpty() == true) {
             TvSwimlaneHeader(
@@ -618,299 +633,6 @@ fun TvPortalDashboard(
             }
 
             Spacer(modifier = Modifier.height(22.dp))
-        }
-
-        // ══════════════════════════════════════════════════════════════════════
-        // 5. CARRUSEL HORIZONTAL TV: DESTACADAS 2026
-        // ══════════════════════════════════════════════════════════════════════
-        if (portalFeedData?.topTenMovies?.isNotEmpty() == true) {
-            TvSwimlaneHeader(
-                title = "⚡ DESTACADAS 2026",
-                actionText = "Ver todas [>]",
-                barColor = Color(0xFF00E5C9),
-                onActionClick = onNavigateToMovies
-            )
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(portalFeedData.topTenMovies, key = { "tv_topten_${it.streamId}" }) { movie ->
-                    TvPosterMovieCard(
-                        movie = MovieUiModel(
-                            id = movie.id,
-                            streamId = movie.streamId,
-                            name = movie.name,
-                            categoryName = movie.categoryName.orEmpty(),
-                            streamIcon = movie.streamIcon,
-                            rating = movie.rating ?: 0.0,
-                            year = movie.year
-                        ),
-                        onClick = { onVodMovieClick?.invoke(movie) ?: onNavigateToMovies() }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-        }
-
-        // ══════════════════════════════════════════════════════════════════════
-        // 6. CARRUSEL HORIZONTAL TV: MEJOR VALORADAS
-        // ══════════════════════════════════════════════════════════════════════
-        if (portalFeedData?.mostViewedItems?.isNotEmpty() == true) {
-            TvSwimlaneHeader(
-                title = "⭐ MEJOR VALORADAS",
-                actionText = "VER MÁS >",
-                barColor = Color(0xFFFFB800),
-                onActionClick = { onOpenCuratedSection?.invoke(CuratedSectionType.TOP_RATED) ?: onNavigateToMovies() }
-            )
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(portalFeedData.mostViewedItems, key = { "tv_toprated_${it.title}_${it.movie?.streamId}_${it.series?.seriesId}" }) { item ->
-                    TvCuratedItemCard(
-                        item = item,
-                        onClick = {
-                            item.movie?.let { onVodMovieClick?.invoke(it) } ?: item.series?.let { onSeriesEntityClick?.invoke(it) }
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-        }
-
-        // ══════════════════════════════════════════════════════════════════════
-        // 7. CARRUSEL HORIZONTAL TV: RECIÉN AGREGADAS
-        // ══════════════════════════════════════════════════════════════════════
-        if (portalFeedData?.recentMovies?.isNotEmpty() == true) {
-            TvSwimlaneHeader(
-                title = "✨ RECIÉN AGREGADAS",
-                actionText = "VER MÁS >",
-                barColor = Color(0xFF00E5C9),
-                onActionClick = { onOpenCuratedSection?.invoke(CuratedSectionType.RECENT) ?: onNavigateToMovies() }
-            )
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(portalFeedData.recentMovies, key = { "tv_recent_${it.streamId}" }) { movie ->
-                    TvPosterMovieCard(
-                        movie = MovieUiModel(
-                            id = movie.id,
-                            streamId = movie.streamId,
-                            name = movie.name,
-                            categoryName = movie.categoryName.orEmpty(),
-                            streamIcon = movie.streamIcon,
-                            rating = movie.rating ?: 0.0,
-                            year = movie.year
-                        ),
-                        onClick = { onVodMovieClick?.invoke(movie) ?: onNavigateToMovies() }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-        }
-
-        // ══════════════════════════════════════════════════════════════════════
-        // 8. CARRUSEL HORIZONTAL TV: TERROR Y SUSPENSO
-        // ══════════════════════════════════════════════════════════════════════
-        if (portalFeedData?.terrorItems?.isNotEmpty() == true) {
-            TvSwimlaneHeader(
-                title = "🩸 TERROR Y SUSPENSO",
-                actionText = "VER MÁS >",
-                barColor = Color(0xFFFF5252),
-                onActionClick = { onOpenCuratedSection?.invoke(CuratedSectionType.HORROR) ?: onNavigateToMovies() }
-            )
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(portalFeedData.terrorItems, key = { "tv_terror_${it.title}_${it.movie?.streamId}_${it.series?.seriesId}" }) { item ->
-                    TvCuratedItemCard(
-                        item = item,
-                        onClick = {
-                            item.movie?.let { onVodMovieClick?.invoke(it) } ?: item.series?.let { onSeriesEntityClick?.invoke(it) }
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-        }
-
-        // ══════════════════════════════════════════════════════════════════════
-        // 9. CARRUSEL HORIZONTAL TV: CIENCIA FICCIÓN
-        // ══════════════════════════════════════════════════════════════════════
-        if (portalFeedData?.sciFiItems?.isNotEmpty() == true) {
-            TvSwimlaneHeader(
-                title = "🚀 CIENCIA FICCIÓN",
-                actionText = "VER MÁS >",
-                barColor = Color(0xFF00E5C9),
-                onActionClick = { onOpenCuratedSection?.invoke(CuratedSectionType.SCIFI) ?: onNavigateToMovies() }
-            )
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(portalFeedData.sciFiItems, key = { "tv_scifi_${it.title}_${it.movie?.streamId}_${it.series?.seriesId}" }) { item ->
-                    TvCuratedItemCard(
-                        item = item,
-                        onClick = {
-                            item.movie?.let { onVodMovieClick?.invoke(it) } ?: item.series?.let { onSeriesEntityClick?.invoke(it) }
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-        }
-
-        // ══════════════════════════════════════════════════════════════════════
-        // 10. CARRUSEL HORIZONTAL TV: BASADO EN HECHOS REALES
-        // ══════════════════════════════════════════════════════════════════════
-        if (portalFeedData?.realHistoryItems?.isNotEmpty() == true) {
-            TvSwimlaneHeader(
-                title = "📜 BASADO EN HECHOS REALES",
-                actionText = "VER MÁS >",
-                barColor = Color(0xFFE5A93C),
-                onActionClick = { onOpenCuratedSection?.invoke(CuratedSectionType.TRUE_EVENTS) ?: onNavigateToMovies() }
-            )
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(portalFeedData.realHistoryItems, key = { "tv_real_${it.title}_${it.movie?.streamId}_${it.series?.seriesId}" }) { item ->
-                    TvCuratedItemCard(
-                        item = item,
-                        onClick = {
-                            item.movie?.let { onVodMovieClick?.invoke(it) } ?: item.series?.let { onSeriesEntityClick?.invoke(it) }
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-        }
-
-        // ══════════════════════════════════════════════════════════════════════
-        // 11. CARRUSEL HORIZONTAL TV: ACCIÓN Y AVENTURA
-        // ══════════════════════════════════════════════════════════════════════
-        if (portalFeedData?.actionItems?.isNotEmpty() == true) {
-            TvSwimlaneHeader(
-                title = "💥 ACCIÓN Y AVENTURA",
-                actionText = "VER MÁS >",
-                barColor = Color(0xFFFF6D00),
-                onActionClick = { onOpenCuratedSection?.invoke(CuratedSectionType.ACTION) ?: onNavigateToMovies() }
-            )
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(portalFeedData.actionItems, key = { "tv_action_${it.title}_${it.movie?.streamId}_${it.series?.seriesId}" }) { item ->
-                    TvCuratedItemCard(
-                        item = item,
-                        onClick = {
-                            item.movie?.let { onVodMovieClick?.invoke(it) } ?: item.series?.let { onSeriesEntityClick?.invoke(it) }
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-        }
-
-        // ══════════════════════════════════════════════════════════════════════
-        // 12. CARRUSEL HORIZONTAL TV: MUNDO ANIMADO
-        // ══════════════════════════════════════════════════════════════════════
-        if (portalFeedData?.animItems?.isNotEmpty() == true) {
-            TvSwimlaneHeader(
-                title = "✨ MUNDO ANIMADO",
-                actionText = "VER MÁS >",
-                barColor = Color(0xFFFF4081),
-                onActionClick = { onOpenCuratedSection?.invoke(CuratedSectionType.ANIMATION) ?: onNavigateToMovies() }
-            )
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(portalFeedData.animItems, key = { "tv_anim_${it.title}_${it.movie?.streamId}_${it.series?.seriesId}" }) { item ->
-                    TvCuratedItemCard(
-                        item = item,
-                        onClick = {
-                            item.movie?.let { onVodMovieClick?.invoke(it) } ?: item.series?.let { onSeriesEntityClick?.invoke(it) }
-                        }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-        }
-
-        // Fallbacks si portalFeedData todavía no cargó
-        if (portalFeedData == null) {
-            if (visibleMovies.isNotEmpty()) {
-                TvSwimlaneHeader(
-                    title = "🎬 PELÍCULAS RECOMENDADAS",
-                    actionText = "Ver todas [>]",
-                    onActionClick = onNavigateToMovies
-                )
-
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(homeMovies, key = { "tv_dash_mov_" + it.id + "_" + it.streamId }) { movie ->
-                        TvPosterMovieCard(
-                            movie = movie,
-                            onClick = { onMovieClick?.invoke(movie) ?: onNavigateToMovies() }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(22.dp))
-            }
-
-            if (visibleSeriesList.isNotEmpty()) {
-                TvSwimlaneHeader(
-                    title = "🎞️ SERIES POPULARES",
-                    actionText = "Ver todas [>]",
-                    onActionClick = onNavigateToSeries
-                )
-
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(homeSeries, key = { "tv_dash_ser_" + it.id + "_" + it.seriesId }) { series ->
-                        TvPosterSeriesCard(
-                            series = series,
-                            onClick = { onSeriesClick?.invoke(series) ?: onNavigateToSeries() }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(22.dp))
-            }
         }
 
     }
@@ -1254,6 +976,7 @@ private fun TvSwimlaneHeader(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
+                    .tvTouchTap(onActionClick)
                     .onFocusChanged { isActionFocused = it.isFocused }
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
@@ -1287,7 +1010,7 @@ private fun TvStreamCard(
             focusedBorder = Border(BorderStroke(2.dp, BixOrangeAccent))
         )
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+        Box(modifier = Modifier.fillMaxSize().tvTouchTap(onClick).padding(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1519,7 +1242,7 @@ private fun TvPosterMovieCard(
             focusedBorder = Border(BorderStroke(2.dp, BixOrangeAccent))
         )
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().tvTouchTap(onClick)) {
             if (!movie.streamIcon.isNullOrBlank()) {
                 val context = LocalContext.current
                 AsyncImage(
@@ -1624,7 +1347,7 @@ private fun TvPosterSeriesCard(
             focusedBorder = Border(BorderStroke(2.dp, BixOrangeAccent))
         )
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().tvTouchTap(onClick)) {
             if (!series.cover.isNullOrBlank()) {
                 val context = LocalContext.current
                 AsyncImage(
@@ -1726,8 +1449,8 @@ private val tvPlatformRules = listOf(
     TvPlatformMatchRule("prime", "Prime Video", Color(0xFF00A8E1), listOf("prime", "amazon")),
     TvPlatformMatchRule("disney", "Disney+", Color(0xFF113CCF), listOf("disney", "pixar", "marvel", "star wars")),
     TvPlatformMatchRule("max", "Max", Color(0xFF002BE7), listOf("hbo", "max", "warner")),
-    TvPlatformMatchRule("deportes", "Deportes", Color(0xFF059669), listOf("deporte", "sport", "futbol", "fútbol", "liga", "espn", "fox sports", "tnt sports", "nba", "ufc")),
-    TvPlatformMatchRule("anime", "Anime", Color(0xFFFF6B00), listOf("anime", "crunchyroll", "animación", "animacion"))
+    TvPlatformMatchRule("apple", "Apple TV+", Color(0xFF111827), listOf("apple tv", "appletv")),
+    TvPlatformMatchRule("paramount", "Paramount+", Color(0xFF0064FF), listOf("paramount"))
 )
 
 private fun isTvCurrentYear(yearOrDate: String?, title: String, currentYearStr: String): Boolean {
@@ -1816,7 +1539,10 @@ private fun TvPlatformHubSection(
                         )
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .tvTouchTap { onPlatformClick(spec) }
+                                .padding(horizontal = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             when (spec.id) {
@@ -1855,18 +1581,24 @@ private fun TvPlatformHubSection(
                                     fontWeight = FontWeight.Black,
                                     letterSpacing = 0.8.sp
                                 )
-                                "deportes" -> Text(
-                                    text = "⚽ DEPORTES",
-                                    color = Color(0xFF059669),
-                                    fontSize = 14.sp,
+                                "apple" -> Text(
+                                    text = "tv+",
+                                    color = Color(0xFF111827),
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                "paramount" -> Text(
+                                    text = "Paramount+",
+                                    color = Color(0xFF0064FF),
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Black
                                 )
                                 else -> Text(
-                                    text = "ANIME",
+                                    text = spec.title.uppercase(),
                                     color = BixOrangeAccent,
-                                    fontSize = 20.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.Black,
-                                    letterSpacing = 1.2.sp
+                                    letterSpacing = 1.sp
                                 )
                             }
                         }
@@ -1924,7 +1656,9 @@ private fun TvPlatformDetailView(
                 )
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .tvTouchTap(onBack)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1981,7 +1715,9 @@ private fun TvPlatformDetailView(
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                        modifier = Modifier
+                            .tvTouchTap { filterTab = id }
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
                     )
                 }
             }
@@ -2072,4 +1808,163 @@ private fun TvPlatformDetailView(
             }
         }
     }
+}
+
+private data class TvCoverCardSpec(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val icon: String,
+    val drawableRes: Int,
+    val isCenterFeatured: Boolean,
+    val onClick: () -> Unit
+)
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun TvVerticalCoverflowCard(
+    spec: TvCoverCardSpec,
+    focusRequester: FocusRequester,
+    modifier: Modifier = Modifier
+) {
+    var isFocused by remember { mutableStateOf(false) }
+
+    Surface(
+        onClick = spec.onClick,
+        modifier = modifier
+            .focusRequester(focusRequester)
+            .onFocusChanged { isFocused = it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = if (spec.isCenterFeatured) 1.07f else 1.12f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color(0xFF14161E),
+            focusedContainerColor = Color(0xFF1A1D28)
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(
+                BorderStroke(
+                    width = if (spec.isCenterFeatured) 1.5.dp else 1.dp,
+                    color = if (spec.isCenterFeatured) Color(0xFFFF6B00).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.16f)
+                )
+            ),
+            focusedBorder = Border(
+                BorderStroke(
+                    width = 2.5.dp,
+                    color = Color(0xFFFF6B00)
+                )
+            )
+        )
+    ) {
+        Box(modifier = Modifier.fillMaxSize().tvTouchTap(spec.onClick)) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(id = spec.drawableRes),
+                contentDescription = spec.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Degradado oscuro inferior para máxima legibilidad sobre la portada
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = if (isFocused) 0.05f else 0.18f),
+                            0.45f to Color.Black.copy(alpha = if (isFocused) 0.25f else 0.40f),
+                            0.80f to Color.Black.copy(alpha = 0.84f),
+                            1.0f to Color(0xF5090A0E)
+                        )
+                    )
+            )
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = if (spec.isCenterFeatured) 14.dp else 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = spec.icon,
+                    fontSize = if (spec.isCenterFeatured) 24.sp else 18.sp
+                )
+                Text(
+                    text = spec.title,
+                    color = Color.White,
+                    fontSize = if (spec.isCenterFeatured) 15.sp else 11.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.6.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = spec.subtitle,
+                    color = if (isFocused) Color(0xFFFF9E44) else Color.White.copy(alpha = 0.72f),
+                    fontSize = if (spec.isCenterFeatured) 10.sp else 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .width(if (isFocused) 28.dp else 16.dp)
+                        .height(2.5.dp)
+                        .clip(CircleShape)
+                        .background(if (isFocused) Color(0xFFFF6B00) else Color.White.copy(alpha = 0.45f))
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Habilita toques táctiles (teléfono/tablet en Modo TV) sin crear nodos focusable
+ * adicionales que interfieran con la navegación D-Pad de Android TV Box.
+ */
+private fun Modifier.tvTouchTap(onClick: () -> Unit): Modifier =
+    this.pointerInput(onClick) {
+        detectTapGestures(onTap = { onClick() })
+    }
+
+private fun buildCustomCategoryHub(
+    id: String,
+    title: String,
+    accentColor: Color,
+    keywords: List<String>,
+    movies: List<VodMovie>,
+    seriesList: List<Series>,
+    liveChannels: List<LiveStream>,
+    vodCatMap: Map<String, String>,
+    seriesCatMap: Map<String, String>,
+    liveCatMap: Map<String, String>
+): TvPlatformHubSpec {
+    val matchedMovies = movies.filter { m ->
+        val cat = vodCatMap[m.categoryId].orEmpty().ifBlank { m.categoryName }.lowercase()
+        val name = m.name.lowercase()
+        val genre = m.genre.orEmpty().lowercase()
+        keywords.any { kw -> cat.contains(kw) || name.contains(kw) || genre.contains(kw) }
+    }
+    val matchedSeries = seriesList.filter { s ->
+        val cat = seriesCatMap[s.categoryId].orEmpty().ifBlank { s.categoryName }.lowercase()
+        val name = s.name.lowercase()
+        val genre = s.genre.orEmpty().lowercase()
+        keywords.any { kw -> cat.contains(kw) || name.contains(kw) || genre.contains(kw) }
+    }
+    val matchedChannels = liveChannels.filter { ch ->
+        val cat = liveCatMap[ch.categoryId].orEmpty().ifBlank { ch.categoryName }.lowercase()
+        val name = ch.name.lowercase()
+        keywords.any { kw -> cat.contains(kw) || name.contains(kw) }
+    }
+    return TvPlatformHubSpec(
+        id = id,
+        title = title,
+        accentColor = accentColor,
+        movies = matchedMovies,
+        series = matchedSeries,
+        channels = matchedChannels
+    )
 }
