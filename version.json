@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.168",
-  "versionCode": 1000168,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.168/app-release.apk",
-  "changelog": "- v1.0.168: Subtítulos .srt/.vtt externos activados y renderizados al instante con texto nítido, buscador integrado «🔍 Buscar subtítulos online» (OpenSubtitles), pantalla completa inmersiva real (oculta hora, batería y botones del sistema) y nuevo logo/icono oficial TV Zelouch.",
-  "version": "1.0.168"
+  "versionName": "1.0.169",
+  "versionCode": 1000169,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.169/app-release.apk",
+  "changelog": "- v1.0.169: Corrección definitiva de renderizado de subtítulos .srt/.vtt en Media3 1.4.0 mediante SubtitleTranscodingExtractor (ahora aparecen en la lista de pistas y se renderizan en pantalla al instante).",
+  "version": "1.0.169"
 }

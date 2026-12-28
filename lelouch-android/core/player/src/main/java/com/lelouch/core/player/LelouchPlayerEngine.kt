@@ -1050,15 +1050,18 @@ class LelouchPlayerEngine(
 
         if (externalSubtitleConfigs.isEmpty()) return baseSource
 
-        // Mezcla subtítulos externos locales (file://) sin afectar en absoluto el flujo de canales en vivo
-        val subtitleDataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context)
-        val subtitleSources = externalSubtitleConfigs.map { subCfg ->
-            androidx.media3.exoplayer.source.SingleSampleMediaSource.Factory(subtitleDataSourceFactory)
-                .createMediaSource(subCfg, C.TIME_UNSET)
-        }
-        return androidx.media3.exoplayer.source.MergingMediaSource(
-            *(arrayOf(baseSource) + subtitleSources.toTypedArray())
+        // Media3 1.4.0: DefaultMediaSourceFactory aplica SubtitleTranscodingExtractor para convertir
+        // .srt/.vtt/.ass a APPLICATION_MEDIA3_CUES (SingleSampleMediaSource crudo es rechazado por TextRenderer).
+        val subtitledItem = mediaItem.buildUpon()
+            .setSubtitleConfigurations(externalSubtitleConfigs.toList())
+            .build()
+        val compositeDataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(
+            context,
+            if (isHls) httpDataSourceFactory else vodHttpDataSourceFactory
         )
+        return androidx.media3.exoplayer.source.DefaultMediaSourceFactory(compositeDataSourceFactory, extractorsFactory)
+            .setLoadErrorHandlingPolicy(retryPolicy)
+            .createMediaSource(subtitledItem)
     }
 
     private fun updateState(isPlaying: Boolean) {
