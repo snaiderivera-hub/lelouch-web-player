@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.13",
-  "versionCode": 1000013,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.173/lelouch-standalone-v1.0.13.apk",
-  "changelog": "- Standalone v1.0.13: Buscador integrado «🔍 Buscar subtítulos online» (OpenSubtitles en Español/Inglés) ahora también en Android TV / TV Box con control remoto D-Pad.",
-  "version": "1.0.13"
+  "versionName": "1.0.14",
+  "versionCode": 1000014,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.174/lelouch-standalone-v1.0.14.apk",
+  "changelog": "- Standalone v1.0.14: Nuevo interruptor en Ajustes de TV Box «Categorías en Películas y Series» con barra D-Pad ordenada, y enriquecimiento automático de fichas en TV Box vía TMDB (api.themoviedb.org) + respaldo gratuito Cinemeta/IMDb (sinopsis, calificación, año, fondo HD, director y reparto).",
+  "version": "1.0.14"
 }

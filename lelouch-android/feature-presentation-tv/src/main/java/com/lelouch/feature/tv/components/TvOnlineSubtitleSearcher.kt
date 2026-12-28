@@ -17,6 +17,17 @@ data class TvOnlineSubtitleResult(
     val releaseName: String
 )
 
+data class TvCinemetaMeta(
+    val description: String?,
+    val year: String?,
+    val rating: Double?,
+    val genre: String?,
+    val director: String?,
+    val cast: String?,
+    val poster: String?,
+    val background: String?
+)
+
 object TvOnlineSubtitleSearcher {
 
     private data class ParsedQuery(
@@ -125,6 +136,45 @@ object TvOnlineSubtitleSearcher {
         val outFile = File(context.cacheDir, "tv_online_sub_${System.currentTimeMillis()}.srt")
         outFile.writeText(text, Charsets.UTF_8)
         outFile
+    }
+
+    /** Respaldo gratuito de metadatos (IMDb/Cinemeta) cuando TMDB no devuelve ficha completa. */
+    suspend fun fetchCinemetaMetadata(rawTitle: String, isSeries: Boolean): TvCinemetaMeta? = withContext(Dispatchers.IO) {
+        val parsed = parseTitle(rawTitle)
+        if (parsed.cleanTitle.length < 2) return@withContext null
+        val encoded = URLEncoder.encode(parsed.cleanTitle, "UTF-8")
+        val primaryType = if (isSeries) "series" else "movie"
+        var resolvedType = primaryType
+        val first = fetchCinemetaFirst(primaryType, encoded)
+            ?: fetchCinemetaFirst(if (isSeries) "movie" else "series", encoded)?.also {
+                resolvedType = if (isSeries) "movie" else "series"
+            } ?: return@withContext null
+
+        val metaJson = httpGetText("https://v3-cinemeta.strem.io/meta/$resolvedType/${first.first}.json")
+            ?: return@withContext null
+        val meta = runCatching { JSONObject(metaJson).optJSONObject("meta") }.getOrNull()
+            ?: return@withContext null
+
+        fun jsonArrayToJoined(key: String, max: Int = 6): String? {
+            val arr = meta.optJSONArray(key) ?: return null
+            val list = mutableListOf<String>()
+            for (i in 0 until minOf(arr.length(), max)) {
+                val v = arr.optString(i).trim()
+                if (v.isNotBlank()) list += v
+            }
+            return list.takeIf { it.isNotEmpty() }?.joinToString(", ")
+        }
+
+        TvCinemetaMeta(
+            description = meta.optString("description").trim().takeIf { it.isNotBlank() },
+            year = meta.optString("releaseInfo").trim().take(4).takeIf { it.length == 4 },
+            rating = meta.optString("imdbRating").toDoubleOrNull()?.takeIf { it > 0.0 },
+            genre = jsonArrayToJoined("genres", 4),
+            director = jsonArrayToJoined("director", 2),
+            cast = jsonArrayToJoined("cast", 6),
+            poster = meta.optString("poster").trim().takeIf { it.startsWith("http") },
+            background = meta.optString("background").trim().takeIf { it.startsWith("http") }
+        )
     }
 
     private fun fetchCinemetaFirst(type: String, encodedQuery: String): Pair<String, String>? {

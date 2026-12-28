@@ -790,6 +790,9 @@ fun TvHomeScreen(
         listOf(CategoryUiItem(id = "all", name = "Todas")) + visibleCats
     }
     var selectedMovieCategoryId by remember { mutableStateOf("all") }
+    var showVodSeriesCategories by remember {
+        mutableStateOf(hiddenPrefs.getBoolean("show_vod_series_categories", false))
+    }
     val activeMovieCatName = remember(selectedMovieCategoryId, movieCategoryList) {
         movieCategoryList.find { it.id == selectedMovieCategoryId }?.name ?: "Todas"
     }
@@ -1346,6 +1349,85 @@ fun TvHomeScreen(
                     android.util.Log.e("TvHomeScreen", "Error cargando episodios de serie: ${e.message}")
                 }
             }
+        }
+    }
+
+    // Enriquecimiento automático de fichas de Películas y Series en TV Box:
+    // 1) TMDB (api.themoviedb.org/3 en español) -> sinopsis, calificación, año, fondo HD, director y reparto
+    // 2) Respaldo gratuito automático: Cinemeta / IMDb (v3-cinemeta.strem.io)
+    LaunchedEffect(activeDetailMedia?.id, activeDetailMedia?.isSeries) {
+        val current = activeDetailMedia ?: return@LaunchedEffect
+        val needsInfo = current.synopsis.isBlank() ||
+            current.synopsis.startsWith("Película del catálogo") ||
+            current.synopsis.startsWith("Serie completa en catálogo") ||
+            current.cast.isNullOrBlank() ||
+            current.director.isNullOrBlank() ||
+            current.backdropUrl == current.posterUrl
+        if (!needsInfo) return@LaunchedEffect
+
+        var overview: String? = null
+        var backdrop: String? = null
+        var poster: String? = null
+        var rating: Double? = null
+        var year: String? = null
+        var cast: String? = null
+        var director: String? = null
+        var genre: String? = null
+
+        runCatching {
+            if (current.isSeries) {
+                val show = com.lelouch.core.network.tmdb.TmdbEnricher.searchTvShow(current.title)
+                if (show != null) {
+                    overview = show.overview.takeIf { it.isNotBlank() }
+                    backdrop = show.backdropUrl?.takeIf { it.isNotBlank() }
+                    poster = show.posterUrl?.takeIf { it.isNotBlank() }
+                    rating = show.rating?.takeIf { it > 0.0 }
+                    year = show.firstAirDate?.take(4)?.takeIf { it.isNotBlank() }
+                    cast = show.cast?.takeIf { it.isNotBlank() }
+                    director = show.director?.takeIf { it.isNotBlank() }
+                }
+            } else {
+                val mov = com.lelouch.core.network.tmdb.TmdbEnricher.searchMovie(current.title)
+                if (mov != null) {
+                    overview = mov.overview.takeIf { it.isNotBlank() }
+                    backdrop = mov.backdropUrl?.takeIf { it.isNotBlank() }
+                    poster = mov.posterUrl?.takeIf { it.isNotBlank() }
+                    rating = mov.rating?.takeIf { it > 0.0 }
+                    year = mov.releaseDate?.take(4)?.takeIf { it.isNotBlank() }
+                    cast = mov.cast?.takeIf { it.isNotBlank() }
+                    director = mov.director?.takeIf { it.isNotBlank() }
+                }
+            }
+        }
+
+        if (overview.isNullOrBlank() || cast.isNullOrBlank() || genre.isNullOrBlank()) {
+            runCatching {
+                val cm = TvOnlineSubtitleSearcher.fetchCinemetaMetadata(current.title, current.isSeries)
+                if (cm != null) {
+                    if (overview.isNullOrBlank()) overview = cm.description
+                    if (backdrop.isNullOrBlank()) backdrop = cm.background
+                    if (poster.isNullOrBlank()) poster = cm.poster
+                    if (rating == null || (rating ?: 0.0) <= 0.0) rating = cm.rating
+                    if (year.isNullOrBlank()) year = cm.year
+                    if (cast.isNullOrBlank()) cast = cm.cast
+                    if (director.isNullOrBlank()) director = cm.director
+                    if (genre.isNullOrBlank()) genre = cm.genre
+                }
+            }
+        }
+
+        if (activeDetailMedia?.id == current.id && activeDetailMedia?.isSeries == current.isSeries) {
+            val latest = activeDetailMedia ?: return@LaunchedEffect
+            activeDetailMedia = latest.copy(
+                synopsis = overview ?: latest.synopsis,
+                backdropUrl = backdrop ?: latest.backdropUrl,
+                posterUrl = latest.posterUrl?.takeIf { it.isNotBlank() } ?: poster,
+                rating = rating?.takeIf { it > 0.0 } ?: latest.rating,
+                year = year ?: latest.year,
+                cast = cast ?: latest.cast,
+                director = director ?: latest.director,
+                genre = genre ?: latest.genre
+            )
         }
     }
 
@@ -2526,6 +2608,17 @@ fun TvHomeScreen(
                                         )
                                     }
 
+                                    if (showVodSeriesCategories && movieCategoryList.size > 1) {
+                                        item(span = { GridItemSpan(maxLineSpan) }) {
+                                            TvCatalogCategoryStrip(
+                                                categories = movieCategoryList,
+                                                selectedCategoryId = selectedMovieCategoryId,
+                                                onSelectCategory = { selectedMovieCategoryId = it },
+                                                sidebarRequester = sidebarRequesters[3]
+                                            )
+                                        }
+                                    }
+
                                     if (isMovieSearchActive) {
                                         item(span = { GridItemSpan(maxLineSpan) }) {
                                             Row(
@@ -2707,6 +2800,17 @@ fun TvHomeScreen(
                                             },
                                             sidebarRequester = sidebarRequesters[4]
                                         )
+                                    }
+
+                                    if (showVodSeriesCategories && seriesCategoryList.size > 1) {
+                                        item(span = { GridItemSpan(maxLineSpan) }) {
+                                            TvCatalogCategoryStrip(
+                                                categories = seriesCategoryList,
+                                                selectedCategoryId = selectedSeriesCategoryId,
+                                                onSelectCategory = { selectedSeriesCategoryId = it },
+                                                sidebarRequester = sidebarRequesters[4]
+                                            )
+                                        }
                                     }
 
                                     items(
@@ -3247,6 +3351,71 @@ fun TvHomeScreen(
                                                 isCategoryManagerVisible = true
                                             }
                                         )
+
+                                        Spacer(modifier = Modifier.height(14.dp))
+
+                                        // Interruptor D-Pad: mostrar barra de categorías en Películas y Series
+                                        Surface(
+                                            onClick = {
+                                                val next = !showVodSeriesCategories
+                                                showVodSeriesCategories = next
+                                                hiddenPrefs.edit().putBoolean("show_vod_series_categories", next).apply()
+                                                if (!next) {
+                                                    selectedMovieCategoryId = "all"
+                                                    selectedSeriesCategoryId = "all"
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+                                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+                                            colors = ClickableSurfaceDefaults.colors(
+                                                containerColor = Color(0xFF14161F),
+                                                focusedContainerColor = Color(0xFF1E2230)
+                                            ),
+                                            border = ClickableSurfaceDefaults.border(
+                                                border = Border(BorderStroke(1.dp, if (showVodSeriesCategories) BixOrangeAccent.copy(alpha = 0.6f) else Color(0xFF252938))),
+                                                focusedBorder = Border(BorderStroke(2.dp, BixOrangeAccent))
+                                            )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "📂 Categorías en Películas y Series",
+                                                        color = Color.White,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    Spacer(modifier = Modifier.height(2.dp))
+                                                    Text(
+                                                        text = if (showVodSeriesCategories)
+                                                            "Barra de categorías visible debajo del buscador en Películas y Series"
+                                                        else
+                                                            "Presiona OK para mostrar las categorías filtrables en Películas y Series",
+                                                        color = LelouchTextMuted,
+                                                        fontSize = 12.sp
+                                                    )
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(18.dp))
+                                                        .background(if (showVodSeriesCategories) BixOrangeAccent else Color(0xFF2A2F42))
+                                                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (showVodSeriesCategories) "ACTIVO" else "APAGADO",
+                                                        color = Color.White,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Black
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
 
@@ -6033,6 +6202,53 @@ private fun TvCatalogSearchAndMicRow(
             ) {
                 Icon(Icons.Default.Mic, contentDescription = "Micrófono del control", tint = Color.White, modifier = Modifier.size(20.dp))
                 Text("Micrófono", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun TvCatalogCategoryStrip(
+    categories: List<CategoryUiItem>,
+    selectedCategoryId: String,
+    onSelectCategory: (String) -> Unit,
+    sidebarRequester: FocusRequester? = null
+) {
+    TvLazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+    ) {
+        itemsIndexed(categories, key = { idx, c -> "tv_cat_${c.id}_$idx" }) { idx, cat ->
+            val isSelected = selectedCategoryId == cat.id
+            Surface(
+                onClick = { onSelectCategory(cat.id) },
+                modifier = if (idx == 0 && sidebarRequester != null) {
+                    Modifier.focusProperties { left = sidebarRequester }
+                } else Modifier,
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = if (isSelected) BixOrangeAccent else Color(0xFF14161F),
+                    focusedContainerColor = BixOrangeAccent
+                ),
+                border = ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(1.dp, if (isSelected) BixOrangeAccent else Color(0xFF252938))),
+                    focusedBorder = Border(BorderStroke(2.dp, Color.White))
+                )
+            ) {
+                Text(
+                    text = cat.name,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
         }
     }

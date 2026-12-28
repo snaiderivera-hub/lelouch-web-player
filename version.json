@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.173",
-  "versionCode": 1000173,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.173/app-release.apk",
-  "changelog": "- v1.0.173: Buscador integrado «🔍 Buscar subtítulos online» (OpenSubtitles en Español/Inglés) ahora también en el panel lateral D-Pad de Android TV / TV Box.",
-  "version": "1.0.173"
+  "versionName": "1.0.174",
+  "versionCode": 1000174,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.174/app-release.apk",
+  "changelog": "- v1.0.174: Nuevo interruptor en Ajustes de TV Box «Categorías en Películas y Series» con barra D-Pad ordenada, y enriquecimiento automático de fichas en TV Box vía TMDB (api.themoviedb.org) + respaldo gratuito Cinemeta/IMDb (sinopsis, calificación, año, fondo HD, director y reparto).",
+  "version": "1.0.174"
 }
