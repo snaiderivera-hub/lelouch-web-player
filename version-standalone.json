@@ -1,0 +1,7 @@
+{
+  "versionName": "1.0.12",
+  "versionCode": 1000012,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.172/lelouch-standalone-v1.0.12.apk",
+  "changelog": "- Standalone v1.0.12: Actualizaciones OTA automáticas independientes activadas (igual que la versión Personal), iconos reales de plataformas en TV y Móvil, y Home TV Coverflow dinámico de 7 portadas.",
+  "version": "1.0.12"
+}

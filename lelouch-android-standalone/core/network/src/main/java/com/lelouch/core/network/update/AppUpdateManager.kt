@@ -26,19 +26,15 @@ object AppUpdateManager {
     private const val GITHUB_LATEST_RELEASE_URL =
         "https://api.github.com/repos/snaiderivera-hub/lelouch-web-player/releases/latest"
     private const val RAW_VERSION_URL =
-        "https://raw.githubusercontent.com/snaiderivera-hub/lelouch-web-player/main/version.json"
+        "https://raw.githubusercontent.com/snaiderivera-hub/lelouch-web-player/main/version-standalone.json"
 
     suspend fun checkForUpdates(
         context: Context,
         customUrl: String? = null
     ): Result<UpdateInfo?> = withContext(Dispatchers.IO) {
-        // Versión Standalone: no consulta el repositorio privado de actualizaciones
-        if (customUrl.isNullOrBlank()) {
-            return@withContext Result.success(null)
-        }
         try {
             val client = NetworkClient.createOkHttpClient()
-            val targetUrl = customUrl?.trim()?.takeIf { it.isNotBlank() } ?: GITHUB_LATEST_RELEASE_URL
+            val targetUrl = customUrl?.trim()?.takeIf { it.isNotBlank() } ?: RAW_VERSION_URL
             val request = Request.Builder()
                 .url(targetUrl)
                 .header("Accept", "application/json")
@@ -56,10 +52,10 @@ object AppUpdateManager {
                 }
             } catch (e: Exception) { 1 }
 
-            // FASE 38: Priorizar lectura directa de version.json (sin rate limits de GitHub API)
+            // Standalone OTA independiente: lee version-standalone.json directamente (sin confundirse con Personal)
             if (customUrl.isNullOrBlank()) {
                 val rawResult = checkFromRawVersion(client, RAW_VERSION_URL, installedVersionCode)
-                if (rawResult.isSuccess && rawResult.getOrNull() != null) {
+                if (rawResult.isSuccess) {
                     return@withContext rawResult
                 }
             }
@@ -86,7 +82,7 @@ object AppUpdateManager {
                         for (i in 0 until assets.length()) {
                             val asset = assets.getJSONObject(i)
                             val name = asset.optString("name", "")
-                            if (name.endsWith(".apk", ignoreCase = true)) {
+                            if (name.contains("standalone", ignoreCase = true) && name.endsWith(".apk", ignoreCase = true)) {
                                 apkUrl = asset.optString("browser_download_url")
                                 break
                             }

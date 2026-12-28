@@ -2289,8 +2289,10 @@ private val platformRules = listOf(
     PlatformMatchRule("prime", "Prime Video", "Amazon Originals", Color(0xFF00A8E1), listOf("prime", "amazon")),
     PlatformMatchRule("disney", "Disney+", "Familia y Marvel", Color(0xFF1E54E8), listOf("disney", "pixar", "marvel", "star wars")),
     PlatformMatchRule("max", "Max", "HBO y Warner", Color(0xFF7B2CBF), listOf("hbo", "max", "warner")),
-    PlatformMatchRule("deportes", "Deportes", "En Vivo y Eventos", Color(0xFF10B981), listOf("deporte", "sport", "futbol", "fútbol", "liga", "espn", "fox sports", "tnt sports", "nba", "ufc")),
-    PlatformMatchRule("anime", "Anime", "Series y Películas", Color(0xFFFF6B00), listOf("anime", "crunchyroll", "animación", "animacion"))
+    PlatformMatchRule("apple", "Apple TV+", "Originals", Color(0xFF111827), listOf("apple tv", "appletv")),
+    PlatformMatchRule("paramount", "Paramount+", "Cine y Series", Color(0xFF0064FF), listOf("paramount")),
+    PlatformMatchRule("crunchyroll", "Crunchyroll", "Anime HD", Color(0xFFF47521), listOf("crunchyroll")),
+    PlatformMatchRule("deportes", "Deportes", "En Vivo y Eventos", Color(0xFF10B981), listOf("deporte", "sport", "futbol", "fútbol", "liga", "espn", "fox sports", "tnt sports", "nba", "ufc"))
 )
 
 private fun isCurrentYearRelease(yearOrDate: String?, title: String, currentYearStr: String): Boolean {
@@ -2377,64 +2379,46 @@ private fun MobilePlatformHubSection(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.clickable { onPlatformClick(spec) }
                 ) {
+                    val logoRes = when (spec.id) {
+                        "netflix" -> com.lelouch.feature.mobile.R.drawable.tv_plat_netflix
+                        "prime" -> com.lelouch.feature.mobile.R.drawable.tv_plat_prime
+                        "disney" -> com.lelouch.feature.mobile.R.drawable.tv_plat_disney
+                        "max" -> com.lelouch.feature.mobile.R.drawable.tv_plat_max
+                        "apple" -> com.lelouch.feature.mobile.R.drawable.tv_plat_apple
+                        "paramount" -> com.lelouch.feature.mobile.R.drawable.tv_plat_paramount
+                        "crunchyroll" -> com.lelouch.feature.mobile.R.drawable.tv_plat_crunchyroll
+                        else -> null
+                    }
                     Box(
                         modifier = Modifier
-                            .width(118.dp)
-                            .height(64.dp)
+                            .width(122.dp)
+                            .height(66.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White)
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 10.dp),
+                            .background(Color(0xFF0B0C12))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        when (spec.id) {
-                            "netflix" -> Text(
-                                text = "NETFLIX",
-                                color = Color(0xFFE50914),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 0.8.sp
+                        if (logoRes != null) {
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(id = logoRes),
+                                contentDescription = spec.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
-                            "prime" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "prime video",
-                                    color = Color(0xFF00A8E1),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .width(42.dp)
-                                        .height(2.5.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(Color(0xFF00A8E1))
-                                )
-                            }
-                            "disney" -> Text(
-                                text = "Disney+",
-                                color = Color(0xFF113CCF),
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                            "max" -> Text(
-                                text = "max",
-                                color = Color(0xFF002BE7),
-                                fontSize = 23.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 0.5.sp
-                            )
-                            "deportes" -> Text(
+                        } else if (spec.id == "deportes") {
+                            Text(
                                 text = "⚽ DEPORTES",
-                                color = Color(0xFF059669),
+                                color = Color(0xFF10B981),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Black
                             )
-                            else -> Text(
-                                text = "ANIME",
+                        } else {
+                            Text(
+                                text = spec.title.uppercase(),
                                 color = BixOrangeAccent,
-                                fontSize = 16.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = 1.sp
+                                letterSpacing = 0.8.sp
                             )
                         }
                     }

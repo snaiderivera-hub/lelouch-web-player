@@ -1900,7 +1900,7 @@ fun TvHomeScreen(
                     modifier = Modifier.fillMaxSize(),
                     resizeMode = if (isPlayingLive) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else vodResizeMode,
                     isLive = isPlayingLive,
-                    useOrangeSpinner = !isPlayingLive,
+                    useOrangeSpinner = true,
                     extraZoomScale = if (!isPlayingLive && vodCineZoom) 1.33f else 1f
                 )
             }
