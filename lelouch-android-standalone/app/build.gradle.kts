@@ -22,8 +22,8 @@ android {
         applicationId = "com.lelouch.player.standalone"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1000006
-        versionName = "1.0.6"
+        versionCode = 1000007
+        versionName = "1.0.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

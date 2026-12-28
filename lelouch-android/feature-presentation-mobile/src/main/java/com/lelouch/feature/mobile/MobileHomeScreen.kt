@@ -388,10 +388,28 @@ fun MobileHomeScreen(
 
     // Auto-rotar a horizontal al entrar a pantalla completa y volver a vertical al salir
     LaunchedEffect(isPlayerFullscreen) {
+        val win = activity?.window
         if (isPlayerFullscreen) {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            if (win != null) {
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(win, false)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    win.attributes = win.attributes.apply {
+                        layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                }
+                androidx.core.view.WindowCompat.getInsetsController(win, win.decorView).apply {
+                    hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                    systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            }
         } else {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            if (win != null) {
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(win, true)
+                androidx.core.view.WindowCompat.getInsetsController(win, win.decorView)
+                    .show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            }
         }
     }
 
@@ -1407,6 +1425,7 @@ fun MobileHomeScreen(
                 if (isTracksSheetVisible) {
                     MobileTracksSheet(
                         engine = playerEngine,
+                        contentTitle = activeChannelName,
                         currentResizeMode = mobileResizeMode,
                         onResizeModeChanged = { newMode ->
                             mobileResizeMode = newMode

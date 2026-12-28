@@ -91,6 +91,23 @@ class MainActivity : ComponentActivity() {
                     } else {
                         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                     }
+                    val win = window
+                    if (isTv) {
+                        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(win, false)
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                            win.attributes = win.attributes.apply {
+                                layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                            }
+                        }
+                        androidx.core.view.WindowCompat.getInsetsController(win, win.decorView).apply {
+                            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        }
+                    } else {
+                        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(win, true)
+                        androidx.core.view.WindowCompat.getInsetsController(win, win.decorView)
+                            .show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                    }
                 }
             }
             val bootstrapViewModel = remember { SourceBootstrapViewModel(app.authRepository) }

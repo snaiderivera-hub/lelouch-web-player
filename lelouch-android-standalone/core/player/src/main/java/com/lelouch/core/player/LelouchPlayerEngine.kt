@@ -1475,13 +1475,21 @@ class LelouchPlayerEngine(
         mimeType: String? = null
     ): Boolean {
         if (uri.isBlank()) return false
+        val effectiveLang = language?.takeIf { it.isNotBlank() } ?: "es"
         val config = MediaItem.SubtitleConfiguration.Builder(Uri.parse(uri))
             .setMimeType(mimeType ?: guessSubtitleMimeType(uri))
-            .setLanguage(language)
+            .setLanguage(effectiveLang)
             .setLabel(label ?: uri.substringAfterLast('/').substringBeforeLast('.'))
-            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT or C.SELECTION_FLAG_FORCED)
             .build()
+        externalSubtitleConfigs.clear()
         externalSubtitleConfigs += config
+        applyTrackParameters {
+            clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            setSelectUndeterminedTextLanguage(true)
+            setPreferredTextLanguage(effectiveLang)
+        }
         rebuildCurrentMediaSource()
         return true
     }

@@ -188,6 +188,22 @@ fun LelouchVideoPlayer(
                         isFocusableInTouchMode = false
                         keepScreenOn = true
                         this.resizeMode = resizeMode
+                        subtitleView?.apply {
+                            setApplyEmbeddedStyles(false)
+                            setApplyEmbeddedFontSizes(false)
+                            setStyle(
+                                androidx.media3.ui.CaptionStyleCompat(
+                                    android.graphics.Color.WHITE,
+                                    android.graphics.Color.argb(180, 0, 0, 0),
+                                    android.graphics.Color.TRANSPARENT,
+                                    androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                                    android.graphics.Color.BLACK,
+                                    android.graphics.Typeface.DEFAULT_BOLD
+                                )
+                            )
+                            setFractionalTextSize(androidx.media3.ui.SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.15f)
+                            setBottomPaddingFraction(0.08f)
+                        }
                         player = playerEngine.exoPlayer
                     }
                 },

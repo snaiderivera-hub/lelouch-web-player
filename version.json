@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.167",
-  "versionCode": 1000167,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.167/app-release.apk",
-  "changelog": "- v1.0.167: Cambio real de interfaz Móvil ↔ TV Box desde Ajustes con botón flotante para regresar, auto-ocultado de controles al reproducir (0.8s al iniciar / 3.5s tras toque) y protección al cargar subtítulos externos sin cerrar la película.",
-  "version": "1.0.167"
+  "versionName": "1.0.168",
+  "versionCode": 1000168,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.168/app-release.apk",
+  "changelog": "- v1.0.168: Subtítulos .srt/.vtt externos activados y renderizados al instante con texto nítido, buscador integrado «🔍 Buscar subtítulos online» (OpenSubtitles), pantalla completa inmersiva real (oculta hora, batería y botones del sistema) y nuevo logo/icono oficial TV Zelouch.",
+  "version": "1.0.168"
 }

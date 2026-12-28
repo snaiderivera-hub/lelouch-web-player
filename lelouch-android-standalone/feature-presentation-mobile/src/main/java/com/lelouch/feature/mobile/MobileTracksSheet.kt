@@ -20,13 +20,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,6 +68,7 @@ import com.lelouch.core.player.LelouchPlayerEngine
 @Composable
 fun MobileTracksSheet(
     engine: LelouchPlayerEngine,
+    contentTitle: String = "",
     currentResizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
     onResizeModeChanged: ((Int) -> Unit)? = null,
     onPickingSubtitleChanged: (Boolean) -> Unit = {},
@@ -67,6 +78,32 @@ fun MobileTracksSheet(
     val videoInfo by engine.videoTrackInfo.collectAsState()
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+
+    var showOnlineSearch by remember { mutableStateOf(false) }
+    var onlineQuery by remember(contentTitle) {
+        mutableStateOf(OnlineSubtitleSearcher.cleanTitleForSearch(contentTitle))
+    }
+    var onlineLoading by remember { mutableStateOf(false) }
+    var onlineApplyingId by remember { mutableStateOf<String?>(null) }
+    var onlineResolvedTitle by remember { mutableStateOf<String?>(null) }
+    var onlineResults by remember { mutableStateOf<List<OnlineSubtitleResult>>(emptyList()) }
+    var onlineError by remember { mutableStateOf<String?>(null) }
+
+    fun triggerOnlineSearch(q: String) {
+        if (q.isBlank()) return
+        onlineLoading = true
+        onlineError = null
+        coroutineScope.launch {
+            val (resolved, list) = OnlineSubtitleSearcher.search(q)
+            onlineResolvedTitle = resolved
+            onlineResults = list
+            onlineLoading = false
+            if (list.isEmpty()) {
+                onlineError = "No se encontraron subtítulos para «$q». Prueba con el título en inglés o sin año."
+            }
+        }
+    }
 
     val subtitlePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -244,6 +281,119 @@ fun MobileTracksSheet(
                     onClick = { engine.selectSubtitleTrack(track.id) }
                 )
             }
+            MobileTrackRow(
+                title = "🔍 Buscar subtítulos online…",
+                subtitle = "Busca y aplica .srt en Español/Inglés sin salir de la película",
+                isSelected = showOnlineSearch,
+                onClick = {
+                    val next = !showOnlineSearch
+                    showOnlineSearch = next
+                    if (next && onlineResults.isEmpty() && !onlineLoading && onlineQuery.isNotBlank()) {
+                        triggerOnlineSearch(onlineQuery)
+                    }
+                }
+            )
+            if (showOnlineSearch) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 8.dp)
+                        .background(LelouchSurfaceVariant, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = onlineQuery,
+                            onValueChange = { onlineQuery = it },
+                            singleLine = true,
+                            placeholder = { Text("Título de película o serie…", fontSize = 12.sp, color = LelouchTextMuted) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedBorderColor = LelouchCyanAccent,
+                                unfocusedBorderColor = LelouchBorder
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = { triggerOnlineSearch(onlineQuery) },
+                            enabled = !onlineLoading && onlineQuery.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(containerColor = LelouchCyanAccent, contentColor = Color.Black)
+                        ) {
+                            Text("Buscar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (onlineLoading) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LelouchCyanAccent)
+                            Text("Buscando en OpenSubtitles…", color = LelouchTextSecondary, fontSize = 12.sp)
+                        }
+                    }
+
+                    onlineResolvedTitle?.let { resolved ->
+                        if (onlineResults.isNotEmpty()) {
+                            Text(
+                                text = "Resultados para: $resolved (${onlineResults.size})",
+                                color = LelouchCyanAccent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    onlineError?.let { err ->
+                        Text(text = err, color = Color(0xFFFF8A80), fontSize = 11.sp)
+                    }
+
+                    onlineResults.forEach { item ->
+                        val isDownloadingThis = onlineApplyingId == item.id
+                        MobileTrackRow(
+                            title = if (isDownloadingThis) "Descargando y aplicando…" else "${item.langLabel} · ${item.releaseName.take(36)}",
+                            subtitle = if (item.releaseName.length > 36) item.releaseName else "OpenSubtitles (.srt UTF-8)",
+                            isSelected = isDownloadingThis,
+                            onClick = {
+                                if (onlineApplyingId != null) return@MobileTrackRow
+                                onlineApplyingId = item.id
+                                coroutineScope.launch {
+                                    val file = OnlineSubtitleSearcher.downloadToCache(context, item)
+                                    onlineApplyingId = null
+                                    if (file != null) {
+                                        engine.addExternalSubtitle(
+                                            uri = android.net.Uri.fromFile(file).toString(),
+                                            label = "${item.langLabel} · ${item.releaseName.take(24)}",
+                                            language = item.langCode
+                                        )
+                                        engine.resume()
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "Subtítulo activado (${item.langLabel})",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                        onDismiss()
+                                    } else {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "No se pudo descargar ese subtítulo, prueba otro resultado",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
             MobileTrackRow(
                 title = "Cargar archivo externo…",
                 subtitle = ".srt · .vtt · .ass · .ttml",
