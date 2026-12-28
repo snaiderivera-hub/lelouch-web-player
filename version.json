@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.170",
-  "versionCode": 1000170,
-  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.170/app-release.apk",
-  "changelog": "- v1.0.170: Nuevo interruptor en Ajustes «Categorías en Películas y Series» para activar/ocultar la barra deslizable de categorías justo debajo del Hero y encima de la grilla.",
-  "version": "1.0.170"
+  "versionName": "1.0.171",
+  "versionCode": 1000171,
+  "apkUrl": "https://github.com/snaiderivera-hub/lelouch-web-player/releases/download/ver.1.0.171/app-release.apk",
+  "changelog": "- v1.0.171: Nuevo Home TV Coverflow dinámico de 7 portadas (solo la enfocada se agranda en naranja), iconos reales de plataformas (Netflix, Prime Video, Disney+, HBO Max, Apple TV+, Paramount+, Crunchyroll), vista interna de plataformas en grilla vertical completa y limpieza de permisos innecesarios para Play Protect.",
+  "version": "1.0.171"
 }

@@ -548,6 +548,8 @@ fun TvPortalDashboard(
             )
         }
 
+        var focusedCoverIdx by remember { mutableIntStateOf(3) }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -558,12 +560,23 @@ fun TvPortalDashboard(
         ) {
             coverCards.forEachIndexed { idx, card ->
                 val cardRequester = if (idx == 3) liveCenterRequester else coverRequesters[idx]
+                val isActive = focusedCoverIdx == idx
+                val animatedWeight by animateFloatAsState(
+                    targetValue = if (isActive) 1.55f else 1.0f,
+                    label = "cover_weight_$idx"
+                )
+                val animatedHeight by animateFloatAsState(
+                    targetValue = if (isActive) 1.0f else 0.84f,
+                    label = "cover_height_$idx"
+                )
                 TvVerticalCoverflowCard(
                     spec = card,
+                    isHighlighted = isActive,
+                    onFocused = { focusedCoverIdx = idx },
                     focusRequester = cardRequester,
                     modifier = Modifier
-                        .weight(if (card.isCenterFeatured) 1.55f else 1f)
-                        .fillMaxHeight(if (card.isCenterFeatured) 1f else 0.84f)
+                        .weight(animatedWeight)
+                        .fillMaxHeight(animatedHeight)
                         .focusProperties {
                             left = if (idx > 0) (if (idx - 1 == 3) liveCenterRequester else coverRequesters[idx - 1])
                                 else (sidebarRequester ?: FocusRequester.Cancel)
@@ -1450,7 +1463,8 @@ private val tvPlatformRules = listOf(
     TvPlatformMatchRule("disney", "Disney+", Color(0xFF113CCF), listOf("disney", "pixar", "marvel", "star wars")),
     TvPlatformMatchRule("max", "Max", Color(0xFF002BE7), listOf("hbo", "max", "warner")),
     TvPlatformMatchRule("apple", "Apple TV+", Color(0xFF111827), listOf("apple tv", "appletv")),
-    TvPlatformMatchRule("paramount", "Paramount+", Color(0xFF0064FF), listOf("paramount"))
+    TvPlatformMatchRule("paramount", "Paramount+", Color(0xFF0064FF), listOf("paramount")),
+    TvPlatformMatchRule("crunchyroll", "Crunchyroll", Color(0xFFF47521), listOf("crunchyroll"))
 )
 
 private fun isTvCurrentYear(yearOrDate: String?, title: String, currentYearStr: String): Boolean {
@@ -1530,73 +1544,42 @@ private fun TvPlatformHubSection(
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Color.White,
-                            focusedContainerColor = Color.White
+                            containerColor = Color(0xFF0B0C12),
+                            focusedContainerColor = Color(0xFF0B0C12)
                         ),
                         border = ClickableSurfaceDefaults.border(
-                            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))),
-                            focusedBorder = Border(BorderStroke(3.dp, BixOrangeAccent))
+                            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))),
+                            focusedBorder = Border(BorderStroke(2.5.dp, BixOrangeAccent))
                         )
                     ) {
+                        val logoRes = when (spec.id) {
+                            "netflix" -> com.lelouch.feature.tv.R.drawable.tv_plat_netflix
+                            "prime" -> com.lelouch.feature.tv.R.drawable.tv_plat_prime
+                            "disney" -> com.lelouch.feature.tv.R.drawable.tv_plat_disney
+                            "max" -> com.lelouch.feature.tv.R.drawable.tv_plat_max
+                            "apple" -> com.lelouch.feature.tv.R.drawable.tv_plat_apple
+                            "paramount" -> com.lelouch.feature.tv.R.drawable.tv_plat_paramount
+                            "crunchyroll" -> com.lelouch.feature.tv.R.drawable.tv_plat_crunchyroll
+                            else -> null
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .tvTouchTap { onPlatformClick(spec) }
-                                .padding(horizontal = 12.dp),
+                                .tvTouchTap { onPlatformClick(spec) },
                             contentAlignment = Alignment.Center
                         ) {
-                            when (spec.id) {
-                                "netflix" -> Text(
-                                    text = "NETFLIX",
-                                    color = Color(0xFFE50914),
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 1.sp
+                            if (logoRes != null) {
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(id = logoRes),
+                                    contentDescription = spec.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
                                 )
-                                "prime" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = "prime video",
-                                        color = Color(0xFF00A8E1),
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .width(54.dp)
-                                            .height(3.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(Color(0xFF00A8E1))
-                                    )
-                                }
-                                "disney" -> Text(
-                                    text = "Disney+",
-                                    color = Color(0xFF113CCF),
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-                                "max" -> Text(
-                                    text = "max",
-                                    color = Color(0xFF002BE7),
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 0.8.sp
-                                )
-                                "apple" -> Text(
-                                    text = "tv+",
-                                    color = Color(0xFF111827),
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-                                "paramount" -> Text(
-                                    text = "Paramount+",
-                                    color = Color(0xFF0064FF),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-                                else -> Text(
+                            } else {
+                                Text(
                                     text = spec.title.uppercase(),
-                                    color = BixOrangeAccent,
-                                    fontSize = 16.sp,
+                                    color = Color.White,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Black,
                                     letterSpacing = 1.sp
                                 )
@@ -1724,34 +1707,45 @@ private fun TvPlatformDetailView(
         }
 
         if ((filterTab == "all" || filterTab == "channels") && spec.channels.isNotEmpty()) {
-            Text("Canales (${spec.channels.size})", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(spec.channels) { ch ->
-                    TvStreamCard(
-                        channel = ChannelUiModel(
-                            id = ch.id,
-                            streamId = ch.streamId,
-                            name = ch.name,
-                            num = ch.num,
-                            categoryName = ch.categoryName,
-                            streamIcon = ch.streamIcon,
-                            streamUrl = ch.streamUrl
-                        ),
-                        onClick = { onChannelClick(ch) }
-                    )
+            Text("Canales (${spec.channels.size})", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(12.dp))
+            spec.channels.chunked(5).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rowItems.forEach { ch ->
+                        Box(modifier = Modifier.weight(1f)) {
+                            TvStreamCard(
+                                channel = ChannelUiModel(
+                                    id = ch.id,
+                                    streamId = ch.streamId,
+                                    name = ch.name,
+                                    num = ch.num,
+                                    categoryName = ch.categoryName,
+                                    streamIcon = ch.streamIcon,
+                                    streamUrl = ch.streamUrl
+                                ),
+                                onClick = { onChannelClick(ch) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                    repeat(5 - rowItems.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
         if ((filterTab == "all" || filterTab == "movies") && spec.movies.isNotEmpty()) {
             Text("Películas (${spec.movies.size})", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(12.dp))
-            spec.movies.chunked(5).forEach { rowItems ->
+            spec.movies.chunked(6).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     rowItems.forEach { movie ->
                         Box(modifier = Modifier.weight(1f)) {
@@ -1765,11 +1759,12 @@ private fun TvPlatformDetailView(
                                     rating = movie.rating ?: 0.0,
                                     year = movie.year
                                 ),
-                                onClick = { onMovieClick(movie) }
+                                onClick = { onMovieClick(movie) },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
-                    repeat(5 - rowItems.size) {
+                    repeat(6 - rowItems.size) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
                 }
@@ -1780,10 +1775,10 @@ private fun TvPlatformDetailView(
             Spacer(Modifier.height(10.dp))
             Text("Series (${spec.series.size})", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(12.dp))
-            spec.series.chunked(5).forEach { rowItems ->
+            spec.series.chunked(6).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     rowItems.forEach { series ->
                         Box(modifier = Modifier.weight(1f)) {
@@ -1797,11 +1792,12 @@ private fun TvPlatformDetailView(
                                     rating = series.rating ?: 0.0,
                                     seasonsCount = series.seasonsCount
                                 ),
-                                onClick = { onSeriesClick(series) }
+                                onClick = { onSeriesClick(series) },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
-                    repeat(5 - rowItems.size) {
+                    repeat(6 - rowItems.size) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
                 }
@@ -1824,6 +1820,8 @@ private data class TvCoverCardSpec(
 @Composable
 private fun TvVerticalCoverflowCard(
     spec: TvCoverCardSpec,
+    isHighlighted: Boolean,
+    onFocused: () -> Unit,
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier
 ) {
@@ -1833,9 +1831,12 @@ private fun TvVerticalCoverflowCard(
         onClick = spec.onClick,
         modifier = modifier
             .focusRequester(focusRequester)
-            .onFocusChanged { isFocused = it.isFocused },
+            .onFocusChanged {
+                isFocused = it.isFocused
+                if (it.isFocused) onFocused()
+            },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = if (spec.isCenterFeatured) 1.07f else 1.12f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color(0xFF14161E),
             focusedContainerColor = Color(0xFF1A1D28)
@@ -1843,8 +1844,8 @@ private fun TvVerticalCoverflowCard(
         border = ClickableSurfaceDefaults.border(
             border = Border(
                 BorderStroke(
-                    width = if (spec.isCenterFeatured) 1.5.dp else 1.dp,
-                    color = if (spec.isCenterFeatured) Color(0xFFFF6B00).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.16f)
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.16f)
                 )
             ),
             focusedBorder = Border(
@@ -1869,8 +1870,8 @@ private fun TvVerticalCoverflowCard(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = if (isFocused) 0.05f else 0.18f),
-                            0.45f to Color.Black.copy(alpha = if (isFocused) 0.25f else 0.40f),
+                            0.0f to Color.Black.copy(alpha = if (isFocused) 0.05f else 0.22f),
+                            0.45f to Color.Black.copy(alpha = if (isFocused) 0.25f else 0.42f),
                             0.80f to Color.Black.copy(alpha = 0.84f),
                             1.0f to Color(0xF5090A0E)
                         )
@@ -1881,18 +1882,18 @@ private fun TvVerticalCoverflowCard(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = if (spec.isCenterFeatured) 14.dp else 10.dp),
+                    .padding(horizontal = 8.dp, vertical = if (isHighlighted) 14.dp else 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     text = spec.icon,
-                    fontSize = if (spec.isCenterFeatured) 24.sp else 18.sp
+                    fontSize = if (isHighlighted) 24.sp else 18.sp
                 )
                 Text(
                     text = spec.title,
                     color = Color.White,
-                    fontSize = if (spec.isCenterFeatured) 15.sp else 11.sp,
+                    fontSize = if (isHighlighted) 15.sp else 11.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 0.6.sp,
                     maxLines = 1,
@@ -1902,7 +1903,7 @@ private fun TvVerticalCoverflowCard(
                 Text(
                     text = spec.subtitle,
                     color = if (isFocused) Color(0xFFFF9E44) else Color.White.copy(alpha = 0.72f),
-                    fontSize = if (spec.isCenterFeatured) 10.sp else 8.sp,
+                    fontSize = if (isHighlighted) 10.sp else 8.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
